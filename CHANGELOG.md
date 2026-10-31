@@ -8,6 +8,10 @@ full story in English and Dutch. Features marked *(app ≥ x.y.z)* need a matchi
 [PiPup app](https://github.com/mhoogenbosch/PiPup) on the TV.
 
 ## [Unreleased]
+### Added
+- **TV state push** *(an app with `watch`)*: option *Watch on the TV* sends a list of system properties and
+  settings keys to the app; one diagnostic sensor per key, updated by push. `pipup_event` carries `key`,
+  `old` and `new` for `watch` events, and `kind`, `run` and `result` for `job` events.
 ### Docs
 - README: a *Built on ha-pipup* list, starting with [Easy Alerts TV](https://github.com/Ltek/easy-alerts-tv)
   by @Ltek (#73).

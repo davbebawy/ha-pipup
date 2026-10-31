@@ -42,6 +42,7 @@
         "data": {
           "scan_interval": "Polling-interval (seconden; niet gebruikt als de app pusht)",
           "update_source": "Bron voor app-updates: github:eigenaar/repo, een map-URL met releases.json (LAN-mirror), of off",
+          "watch": "Volgen op de tv (tv-status-push): prop:<property>, system:/secure:/global:<settings-sleutel>, kommagescheiden; elk een sensor",
           "name_suffix": "Naam-achtervoegsel",
           "default_position": "Standaardpositie",
           "default_duration": "Standaardduur (s, 0 = tot sluiten)",
@@ -124,7 +125,8 @@
       "adb_grant_failed": "ADB is verbonden, maar de tv nam de wijziging niet aan. Het logboek bevat het antwoord van de tv.",
       "foreground_screen_needs_app": "Niet opgeslagen: de app op het scherm en de afbeelding van het scherm vereisen PiPup-app 1.0.0 of nieuwer op deze tv. Werk eerst de app bij (voor een testversie: zet Bèta-versies van de app aan, sla op en druk op Installeren bij de update-entiteit) en zet dit daarna aan.",
       "sleep_needs_adb": "Uitzetten met de slaaptoets vereist ADB op deze tv: zet de installatiemethode op ADB (of zet een van de ADB-opties hierboven aan) en sla opnieuw op.",
-      "watch_next_needs_app": "Niet opgeslagen: Watch Next vereist PiPup-app 1.1.0 of nieuwer op deze tv. Werk eerst de app bij en zet het daarna aan."
+      "watch_next_needs_app": "Niet opgeslagen: Watch Next vereist PiPup-app 1.1.0 of nieuwer op deze tv. Werk eerst de app bij en zet het daarna aan.",
+      "invalid_watch": "Gebruik prop:, system:, secure: of global: gevolgd door een naam (letters, cijfers, . _ -), kommagescheiden, hooguit 32."
     }
   },
   "entity": {
