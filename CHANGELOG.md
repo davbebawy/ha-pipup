@@ -7,6 +7,13 @@ Every version below has a [GitHub release](https://github.com/mhoogenbosch/ha-pi
 full story in English and Dutch. Features marked *(app ≥ x.y.z)* need a matching version of the
 [PiPup app](https://github.com/mhoogenbosch/PiPup) on the TV.
 
+## [v2.0.0b1+david.1] - 2026-11-18 (davbebawy fork: upstream 2.0.0b1 plus TV state push and grant self-heal)
+Fork build, not an upstream release.
+### Added
+- **TV state push** *(app with `watch`, 1.0.0-beta.1-david.1)*: option *Watch on the TV* sends a list of system properties and
+  settings keys to the app; one diagnostic sensor per key, updated by push. `pipup_event` carries `key`,
+  `old` and `new` for `watch` events, and `kind`, `run` and `result` for `job` events.
+@@GRANT@@
 ## [Unreleased — v2.0.0]
 Everything from the 1.32.0 and 1.33.0 test releases (PiPup #83, #88, #89), in one release, *with app 1.0.0*.
 There is no 1.32.0 or 1.33.0 release. With these PiPup covers almost everything the Android TV (ADB)

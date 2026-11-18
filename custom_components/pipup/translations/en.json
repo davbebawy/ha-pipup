@@ -42,6 +42,7 @@
         "data": {
           "scan_interval": "Polling interval (seconds; not used when the app pushes)",
           "update_source": "App update source: github:owner/repo, a folder URL with releases.json (LAN mirror), or off",
+          "watch": "Watch on the TV (TV state push): prop:<property>, system:/secure:/global:<settings key>, comma separated; one sensor each",
           "name_suffix": "Name suffix",
           "default_position": "Default position",
           "default_duration": "Default duration (s, 0 = until dismissed)",
@@ -120,7 +121,8 @@
       "invalid_click_packages": "Use package names separated by commas, e.g. com.plexapp.android,com.google.android.youtube.tv.",
       "media_click_needs_app": "Not saved: media session access and clicking need PiPup app 1.0.0 or newer on this TV. Update the app first, then switch these on.",
       "adb_grant_failed": "ADB connected, but the TV did not accept the change. The log has the TV's answer.",
-      "foreground_screen_needs_app": "Not saved: the app in front and the picture of the screen need PiPup app 1.0.0 or newer on this TV. Update the app first (for a test version: switch on Beta versions of the app, save, and press Install on the update entity), then switch these on."
+      "foreground_screen_needs_app": "Not saved: the app in front and the picture of the screen need PiPup app 1.0.0 or newer on this TV. Update the app first (for a test version: switch on Beta versions of the app, save, and press Install on the update entity), then switch these on.",
+      "invalid_watch": "Use prop:, system:, secure: or global: followed by a name (letters, digits, . _ -), comma separated, at most 32."
     }
   },
   "entity": {
