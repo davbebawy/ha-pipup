@@ -10,6 +10,11 @@ from Home Assistant — including **showing a camera stream for as long as there
 Requires the [PiPup fork APK](https://github.com/mhoogenbosch/PiPup/releases) on the TV
 (the original Play Store version lacks the `/state` endpoint and indefinite popups).
 
+**Since 2.0.0** (with app 1.0.0) PiPup covers almost everything the Android TV (ADB) integration offers:
+what plays with its artwork and a seek bar, play/pause into the app's session, the app in front as the
+source and a picture of the screen, next to launching apps, keys, volume and screen on/off. ADB is used
+once, to grant access (or for installs and waking where you switch that on); it is not a standing connection.
+
 > **Contributors:** [David Bebawy (davbebawy)](https://github.com/davbebawy) built push instead of
 > poll, overlays, several popups at once, see-through popups and the update source option (1.22.0);
 > [andrewm1205](https://github.com/andrewm1205) added the top/bottom center positions (1.19.0).
@@ -40,9 +45,11 @@ Requires the [PiPup fork APK](https://github.com/mhoogenbosch/PiPup/releases) on
     `sleep_method` say what the device can actually do: turning **on** always works, turning **off**
     needs a one-time adb grant on the TV (see [screen on/off](#screen-onoff))
   - **TV** media player (app ≥ 0.29.0) — a remote control without adb: the installed apps as
-    **sources** (select one to start it), play/pause/stop/next/previous as media keys to whatever app
-    is playing, volume up/down/mute, a volume slider where the box owns its volume, and on/off through
-    the screen routes. See [TV control](#tv-control)
+    **sources** (select one to start it), play/pause/stop/next/previous to whatever app
+    is playing (to its media session with app ≥ 1.0.0, see [TV control](#tv-control)), volume up/down/mute,
+    a volume slider where the box owns its volume, and on/off through the screen routes. See [TV control](#tv-control)
+  - **Screen** camera (app ≥ 1.0.0, Android 11+, opt-in) — a picture of what is on the TV's screen. See
+    [A picture of the screen](#the-app-in-front-and-a-picture-of-the-screen-app--100)
   - **Permission problem** diagnostic binary sensor (app ≥ 0.7.0) — on when the app misses a
     permission it needs, with each grant as an attribute. Without the overlay app-op the TV accepts
     every popup with HTTP 200 and shows *nothing*, and `adb install -r` resets it, so this also
@@ -55,12 +62,23 @@ Requires the [PiPup fork APK](https://github.com/mhoogenbosch/PiPup/releases) on
     the TV for the permission the self-updater needs. Neither HA nor the app can *grant* it (it is an
     app-op), so on a device that **blocks** it outright the button's error carries the exact adb command
     instead of pretending the press worked
+  - **Automatic updates** switch (1.31.0) — the same setting as in Advanced install, on the device page
+    and usable in automations. See [Automatic updates](#automatic-updates-1300)
+  - **Reload** button (1.31.0) — reloads this TV's entry, like ⋮ → Reload under Devices & services.
+    It does not load new code: after a HACS update of ha-pipup itself Home Assistant still needs a restart
   - **App uptime** diagnostic sensor and a diagnostics download — which, with app ≥ 0.9.0, includes
     the app's own permission diagnosis (which activity handles each settings screen, whether it is a
     vendor placeholder, whether a background launch is allowed, how the last attempt ended). That file
     is what to attach to a "the fix button does nothing" report
 - Actions **`pipup.launch_app`** (an app by package, or a deep link) and **`pipup.send_key`** (media
   keys, home, back) — app ≥ 0.29.0
+- **What is playing** in any app on the media player, with a seek bar and its artwork, plus **`pipup.seek`**
+  and **`pipup.click`** (press a button in an allowed app, e.g. Play in Plex) — app ≥ 1.0.0, one ADB grant
+  each. See [What is playing, seek and click](#what-is-playing-seek-and-click-app--100)
+- **The app in front** as the media player's `source`, also on the launcher or in a menu, and a **picture
+  of the screen** as a camera and as the media player's picture when nothing with artwork plays — app ≥
+  1.0.0 (the picture on Android 11+), both off until switched on under *Advanced install*. See
+  [The app in front and a picture of the screen](#the-app-in-front-and-a-picture-of-the-screen-app--100)
 - **Camera wall** in `pipup.show` with `grid` (app ≥ 0.29.0): up to nine WHEP streams in one popup, or
   full screen. See [Camera wall](#camera-wall)
 - **Blueprints** for an info card and an "appliance done" card — see [Blueprints](#blueprints)
@@ -125,6 +143,17 @@ Requires the [PiPup fork APK](https://github.com/mhoogenbosch/PiPup/releases) on
     faded out on the stream's first frame (app ≥ 0.17.0) — so a live popup never opens as an empty box
     while RTSP connects or the WebView starts. **`camera_entity` popups get this automatically**
     (`mjpeg` and `stream` modes): a signed snapshot of the same camera is sent as poster
+  - `poster_mode` → how the poster fills the media area, **without the poster changing the area's size**
+    (app ≥ 1.0.0, PiPup #87): `fit` (the whole image, bars where it does not fill), `fill` (cropped
+    to fill), `stretch`, or `center` (original size). Left out, the poster gives the area its shape, as
+    before; that is what you want when the snapshot has the stream's aspect. Use `fit` when a 4:3 snapshot
+    sits over a 16:9 stream. Older apps ignore it
+  - `software_decoder` → `true` decodes a `video_url` / `camera_mode: stream` popup in software, `false` in
+    the TV's hardware decoder (app ≥ 0.17.2; web, WHEP and the grid play in a WebView and are not affected).
+    Left out, the TV's **Video decoder** option applies (*Configure*; default *auto*: the app decides, which
+    means hardware except on Android < 8 and on Amlogic). Software helps a TV whose hardware decoder is busy
+    or freezes — a MediaTek TV on Android 8 froze on stacked video popups while Live TV held the hardware
+    decoder (ha-pipup #60) — and costs more CPU, so keep to substreams
   - `icon` → an image URL shown beside the title/message (app ≥ 0.13.0), notification-style, with
     `icon_position` (`left` default / `right`) and `icon_width` (pixels). Position and width also have
     **per-device defaults**; the icon URL itself is per call. Loaded like any other image, so a local
@@ -217,8 +246,8 @@ existing entry to the new IP instead of creating a second one.
 > id in the announcement. Since 1.9.1 a discovered address is verified against the device before an
 > existing entry is moved, and a mismatch aborts with `address_mismatch`.
 
-Per-TV popup defaults (position, duration, muted, sizes, colors, border styling) live under
-*Configure* on each entry; action fields override them per call. Note the difference for the two
+Per-TV popup defaults (position, duration, muted, sizes, colors, border styling, the video decoder)
+live under *Configure* on each entry; action fields override them per call. Note the difference for the two
 numeric border fields: **empty** means "no default", while **0** is a real value (no border /
 square corners).
 
@@ -269,11 +298,154 @@ the same "display over other apps" permission popups already need.
     key: play_pause
 ```
 
-What it cannot do: PiPup does not see which app is in front or what is playing (that needs usage
-access, a grant a TV has no screen for). The media player's state is therefore the screen (on/off),
-its **source** is only the app PiPup itself started last, and **play/pause** sends the toggle key
-because PiPup does not know which of the two applies. On a box whose volume belongs to the TV set or
-amplifier over HDMI-CEC (`volume_fixed: true`) the slider is hidden; up/down and mute are passed on.
+What it cannot do without the ADB grants below: without [the app in front](#the-app-in-front-and-a-picture-of-the-screen-app--100)
+PiPup does not see which app is on screen, and without media session access it does not see what is
+playing. The media player's state is then the screen (on/off), its **source** is only the app PiPup
+itself started last, and **play/pause** sends the toggle key because PiPup does not know which of the two applies. On a
+box whose volume belongs to the TV set or amplifier over HDMI-CEC (`volume_fixed: true`) the slider is
+hidden; up/down and mute are passed on.
+
+**How play/pause reaches the app** (2.0.0, PiPup #83). With media session access (below) the app sends
+play, pause, stop, next and previous **straight to the media session** of the app that plays (its transport controls). Without that, the app hands Android a media-button event, which
+some apps ignore: Plex did on a TCL. A TV without a session but with a tested ADB setup (*Advanced
+install*: install method ADB, media access or a click list) then gets the key **over ADB**, pressed in the
+app on screen as the remote does. `pipup.send_key` takes the same route for media keys; home and back
+always go through the app.
+
+### What is playing, seek and click (app ≥ 1.0.0)
+
+Two optional grants, each given once over ADB (PiPup #83). Set them in the integration's options under
+**Advanced install** (the same ADB connection as the ADB install; saving applies them), with the app's
+installer (`install.sh --media --click com.plexapp.android <tv-ip>`; `--no-click` switches clicking off
+again), or by hand with the commands below.
+
+**What is playing (media session access).** The app reads the active media session of any app (Plex,
+Netflix, YouTube, Spotify, …). The media player then shows **playing / paused / buffering / idle**, the
+title, artist, album, position and duration, `app_id` (the package) and `app_name`, and gets a **seek
+bar**. The grant is a notification-listener grant, because Android hands out media sessions only to
+notification listeners; PiPup's listener reads no notifications. Android ignores the grant on **low-RAM
+devices** (some Fire TV sticks); the media player's `media_access` attribute then says `low_ram`.
+The media player also shows the session's **artwork** as its picture (cover, poster
+or the app's icon, whatever the app publishes; ha-pipup #61) and its transport buttons go to that session.
+
+```sh
+adb shell cmd notification allow_listener nl.rogro82.pipup/nl.rogro82.pipup.MediaListenerService
+# withdraw:
+adb shell cmd notification disallow_listener nl.rogro82.pipup/nl.rogro82.pipup.MediaListenerService
+```
+
+```yaml
+- action: pipup.seek          # or media_player.media_seek with an absolute position
+  target:
+    entity_id: media_player.pipup_living_room
+  data:
+    offset: -10               # back ten seconds; or position: 2472 (seconds from the start)
+```
+
+**Press a button in an app (click).** A separate accessibility service, **PiPup control**, presses a view
+by its resource ID or Compose test tag — for example Plex's Watch/Resume button, `action-button-watch`,
+which Plex's deep links open but never press. It is **off by default**, and the screen-off accessibility
+service stays as it was (it reads nothing). PiPup control only acts for the apps on its list, looks at
+the screen only while a click call runs and only when that app is in front, and never returns anything
+from the screen — only whether the click happened. The list can only be set over ADB, never over the
+app's HTTP port, so nothing on the network can widen it. In the options: **Apps PiPup may press buttons
+in** (comma-separated packages; empty switches the service off). By hand:
+
+```sh
+# the list (empty string = clear it); answers result=1 and the list now in use
+adb shell am broadcast -f 0x20 -n nl.rogro82.pipup/.ControlConfigReceiver \
+    -a nl.rogro82.pipup.SET_CLICK_PACKAGES --es packages "com.plexapp.android"
+# the service: add it to what is already enabled (keep the existing entries, ':'-separated)
+adb shell settings get secure enabled_accessibility_services
+adb shell settings put secure enabled_accessibility_services \
+    "<existing>:nl.rogro82.pipup/nl.rogro82.pipup.PiPupControlService"
+adb shell settings put secure accessibility_enabled 1
+```
+
+Find an ID with `adb shell uiautomator dump /sdcard/ui.xml && adb shell cat /sdcard/ui.xml`: it is the
+`resource-id` (a bare name such as `action-button-watch`, or `package:id/name`).
+
+```yaml
+- action: pipup.launch_app    # open the title and press Play in one call
+  target:
+    entity_id: media_player.pipup_living_room
+  data:
+    uri: plex://libraries/<serverId>/movie/x/<ratingKey>
+    package: com.plexapp.android
+    click: action-button-watch
+    method: ok                # Plex ignores the accessibility click; focus + OK starts it
+    wait: 30                  # seconds to wait for the button (max 30)
+- action: pipup.click         # or press something on the screen that is already up
+  target:
+    entity_id: media_player.pipup_living_room
+  data:
+    package: com.plexapp.android
+    id: action-button-watchFromStart
+    method: ok
+    wait: 5
+  response_variable: pressed  # optional: per TV ok, message, method and changed
+```
+
+**`method`**: `click` (the default) is an accessibility click, which works in apps
+built with Android views or Jetpack Compose. For apps whose buttons accept the click and then do nothing,
+such as **Plex** (React Native), there are two others:
+
+- **`ok`**: gives the view the focus and presses OK, as the remote does.
+  Works on any TV. Android 13+ lets the app press OK; below that only ADB can, so ha-pipup sends
+  `KEYCODE_DPAD_CENTER` over ADB. That needs a tested ADB setup on that TV (*Advanced install*: install
+  method ADB, media access or a click list). Nothing is pressed when the view does not take the focus.
+- **`tap`**: a short touch on the centre of the view. **Only on devices with touch input**: Android drops a
+  tap from an app on Android 11 without a touchscreen and on Android 12+ without `faketouch`, which is
+  most TVs (the app then answers 501 and says why). Fire OS 7
+  (Android 9) and other Android 7–10 devices do deliver it.
+When you come from an app test release (0.32 or 0.33) with clicking on, save the click list in the options once more (or run
+`install.sh --click` again): Android keeps the control service of the old version until it is switched off
+and on, and saving does that. An ADB install by the integration does it by itself.
+
+**`changed`**: with `response_variable`, `pipup.click` and `pipup.launch_app` return each TV's answer under
+`tvs`, keyed by the TV's name. After a press the app watches the view for up to 1.5 s: `changed: true`
+when it left the screen, moved, or its app left the front (a player opened), `false` when nothing happened
+to it. A hint, not proof: a button that only changes its own label reads as `false`.
+
+The app answers **403** for an app that is not on the list, **404** when the view did not appear within
+`wait` (the message says whether the app was not in front or the view was missing) and **501** when PiPup
+control is off, or for a tap: when this device cannot tap or may not yet (see above); the action shows that message. To check the set-up: the media player's attributes
+`media_access`, `click_service` and `click_packages`.
+
+### The app in front and a picture of the screen (app ≥ 1.0.0)
+
+Two more things only ADB can switch on, under *Configure* → **Advanced install**. Both are off by default.
+
+**The app in front (usage access).** The app then reports which app is on screen, also when nothing
+plays: the launcher, a menu, an app without a media session. On the media player:
+
+- `source` is the app in front. Without this option it is the app PiPup launched last, which is wrong as
+  soon as someone picks another app with the remote.
+- `app_id` and `app_name` are the app that holds the media session, and the app in front when no session
+  is active.
+
+That makes automations on "which app is open" possible without the Android Debug Bridge integration.
+The app reads package names and times only, nothing of what is on the screen. By hand:
+`adb shell appops set nl.rogro82.pipup GET_USAGE_STATS allow`, or `install.sh --apps`.
+
+**A picture of the screen.** Adds a **Screen** camera with what is on the TV, and makes the screen the
+media player's picture while nothing with artwork plays (the launcher, live TV, a menu). Needs
+**Android 11 or newer** on the TV.
+
+- Saving makes a token, sends it to the app over ADB and switches on PiPup's control service, which takes
+  the picture. The app answers only a request that carries the token; nothing on the network can switch
+  the screenshot on or read the token back. Home Assistant keeps the token in the config entry; it is
+  left out of diagnostics.
+- One picture per request, nothing is kept on the TV. The media player's picture is renewed at most every
+  30 seconds; the camera whenever something asks for it.
+- No picture while the screen is off. Protected video (Netflix, Prime Video, …) comes out black, as with
+  the Android Debug Bridge integration.
+- Switching it off clears the token on the TV. Switching it on again makes a new one.
+- With your own token from `install.sh --screen` Home Assistant has no picture: let Home Assistant set
+  the token, which replaces the other one.
+
+It shows what is on the screen to anyone who can use the camera in Home Assistant, and the token and the
+picture travel over plain HTTP between Home Assistant and the TV. Leave it off on a TV where that matters.
 
 ## Camera wall
 
@@ -423,6 +595,11 @@ fallback. Full table and the reasoning: the
 plays them fine. Lower the camera's main-stream bitrate until its keyframes fit, or point that TV at
 the sub-stream; how to measure is in the
 [app README](https://github.com/mhoogenbosch/PiPup#keep-the-cameras-keyframes-under-the-tvs-udp-buffer).
+
+**Talking back (intercom, doorbell) over RTSP?** `video_url` (or a camera stream) plays through ExoPlayer,
+which buffers 2.5 s before it starts, so the popup runs 3–4 s behind the camera. `buffer_ms: 150` to `300`
+(app ≥ 0.31.0, ha-pipup ≥ 1.31.0) brings that to about 1–2 s, with clean audio where the WebView's WebRTC
+audio crackles on some boxes (PiPup #79). Meant for RTSP; with HLS the playlist sets the delay.
 
 ## Examples
 
@@ -707,14 +884,19 @@ is online and ADB works. See the
 [app README](https://github.com/mhoogenbosch/PiPup#tcl-google-tvs-vendor-guard-kills-and-freezes-the-app)
 for the mechanism, the required app-ops and how to recognise a frozen process.
 
-What matters here: the app survives only when it runs as a foreground service at
-`oom_score_adj 200`, and that happens **only if it was started from a foreground context**. So the
-recovery command must start the **activity**, not the service — `am start-foreground-service` lands
-on adj 500 and gets frozen again within seconds.
+**Start with the app's accessibility service.** A process with an enabled accessibility service sits
+at `oom_score_adj` 100, out of the guard's reach, and the service has no screen at all. `install.sh`
+turns it on by default on TCL (app ≥ 0.19.0), and the integration's ADB install keeps it on. Check
+`/state` on the TV: with `"accessibility": true` under `permissions`, you usually need no automation.
+
+Without it, the app survives only when it runs as a foreground service at `oom_score_adj 200`, and
+that happens **only if it was started from a foreground context**. So the recovery command must start
+the **activity**, not the service — `am start-foreground-service` lands on adj 500 and gets frozen
+again within seconds.
 
 This automation restarts PiPup whenever the integration reports the TV as unreachable while ADB is
-still answering. It needs the [Android TV / ADB integration](https://www.home-assistant.io/integrations/androidtv/)
-for the same TV.
+still answering, but only while the home screen is in front. It needs the
+[Android TV / ADB integration](https://www.home-assistant.io/integrations/androidtv/) for the same TV.
 
 ```yaml
 alias: PiPup keep-alive (TCL)
@@ -732,10 +914,15 @@ triggers:
   - trigger: time
     at: "05:00:00"        # daily check
 conditions:
-  # only when the TV itself is reachable — otherwise there is nothing to fix
+  # only on the home screen: the restart opens PiPup and then presses Home, which
+  # would throw you out of any app you are watching. Not the player's state: not
+  # every app is recognised as "playing" (PiPup #76).
   - condition: state
     entity_id: media_player.android_tv_living_room
-    state: ["idle", "standby", "off", "paused"]
+    attribute: app_id
+    state:
+      - com.google.android.apps.tv.launcherx   # Google TV home screen
+      - com.google.android.tvlauncher          # Android TV home screen
   - condition: or
     conditions:
       - condition: state
@@ -760,8 +947,11 @@ Notes from running this in practice:
 
 - **Do not gate the command on `ps | grep pipup`.** A frozen process is still listed, so the guard
   short-circuits exactly when you need the restart. Starting unconditionally is safe.
-- The `state` condition keeps the automation from interrupting viewing: bringing the activity to the
-  front briefly takes over the screen, so skip it while the TV is `playing`.
+- The `app_id` condition keeps the automation from interrupting viewing. Earlier versions of this
+  example only skipped a TV that was `playing`, but the Android TV integration decides that per app,
+  so a film in an app it does not recognise could be cut off (PiPup #76). Check `app_id` on your TV's
+  home screen and adjust the list if your launcher differs. The integration reports no `app_id` while
+  the TV is off, so the condition also keeps the automation from switching the screen on at night.
 - `KEYCODE_WAKEUP` is needed because `am start` does not reach the foreground while the TV is
   dreaming (screensaver). Note this wakes the screen — that is the price of the recovery.
 - After the app is reachable again, an integration entry that failed to set up earlier stays in
@@ -796,6 +986,10 @@ The integration can do that ADB install itself, in pure Python, so it also works
 | Install method | **App self-update** (as before) / **Auto** (app on Android 12+, ADB below) / **ADB** | App self-update |
 | ADB port | the TV's network-debugging port | 5555 |
 | ADB key | **PiPup's own key** (`.storage/pipup_adbkey`, created on first use) / **the Android TV integration's key** (`.storage/androidtv_adbkey`) | own |
+| What is playing (media session access) | on / off — granted or withdrawn over ADB when it changes (app ≥ 1.0.0, see [What is playing, seek and click](#what-is-playing-seek-and-click-app--100)) | off |
+| Apps PiPup may press buttons in | comma-separated packages; filled in switches PiPup control on, empty switches it off (app ≥ 1.0.0) | empty |
+| The app in front (usage access) | on / off — granted or withdrawn over ADB when it changes (app ≥ 1.0.0, see [The app in front and a picture of the screen](#the-app-in-front-and-a-picture-of-the-screen-app--100)) | off |
+| A picture of the screen | on / off — saving makes a token, sends it over ADB and switches PiPup control on (app ≥ 1.0.0, Android 11+) | off |
 
 Turn on **network debugging (ADB)** in the TV's developer options first. Choosing Auto or ADB tests the
 connection when you save. With a key the TV does not know yet, the TV shows *Allow debugging from this
@@ -805,7 +999,8 @@ Android TV integration needs nothing: pick that integration's key.
 After that, **Install** on the update entity installs over ADB: the latest release's APK is downloaded
 (and checked against the release's sha256), pushed to the TV, installed with `pm install -r`, and
 the app-ops a reinstall resets are granted again (overlay, install, `android:auto_start` on TCL, the
-accessibility service if it was on). The app's service is started in the background; only if it does not
+accessibility services, the media listener and usage access if they were on). The app's service is started
+in the background; only if it does not
 come back (TCL's vendor guard) is the app opened briefly, and the TV goes back to sleep if it was
 asleep. It never uninstalls the app (that would lose its device id): a build with another signature is
 reported instead. The update entity's `install_method` attribute shows `app` or `adb`, and
@@ -823,13 +1018,32 @@ In the same section, **Automatic updates** installs each new release by itself i
   switched on;
 - the app's own update is used only where it is silent (Android 12+); a TV on Android < 12 needs the
   install method Auto or ADB, and the options say so;
-- a skipped version (**Skip** on the update entity) is not installed.
+- a skipped version (**Skip** on the update entity) is not installed;
+- the app's own *update available* popup stays away (app ≥ 0.30.1, ha-pipup ≥ 1.30.2): its Install
+  button would take the remote's focus from whatever is playing. Every request tells the app
+  (`X-HA-PiPup-Auto-Update`), and `/state.update.haManaged` shows it on the TV's side.
+
+Since 1.31.0 there is also an **Automatic updates** switch on the device page (not with the update source
+`off`). It sets the same option, so an automation can pause the updates, for example during a party or on a
+TV that is being moved. Turning it on is refused on a TV that could not install by itself (Android < 12 with
+the app's own update): set the install method under the gear icon first, which also tests ADB. The quiet
+window stays in the options. With ADB the switch does not test the connection; a TV that refuses shows up as
+a repair after the first night.
 
 A success only writes a logbook entry such as *PiPup app updated 0.29.2 → 0.30.0 (ADB)*. A failure
 is logged and counted; a repair appears after three failed nights, or at once when something on the TV
 needs fixing (debugging not allowed, a build with another signature, a key that cannot be read). It
 disappears after the next successful update. The update entity shows `auto_update`,
 `last_auto_update` (time, result, versions, method) and `auto_update_failures`.
+
+**Beta versions of the app** (2.0.0, in the same section): the update entity also offers the app's
+prereleases (such as 1.0.0-beta.1) and installs them over ADB, for trying a fix before it is released.
+Only with the ADB install, because the app's own update only knows releases. With automatic updates on, the
+TV also gets betas at night. Switched off again, a TV on a beta moves on with the next release.
+
+**Waking over ADB** (2.0.0): when the app could not turn the screen on *(app ≥ 1.0.0 reports
+that)*, `media_player.turn_on`, the screen switch and `pipup.launch_app` send `KEYCODE_WAKEUP` over the same
+ADB connection, on a TV with a tested ADB setup. Seen on a TCL (Android 11).
 
 Network debugging gives shell access to anyone on the LAN who is allowed by the TV, so it is opt-in and
 off by default; the integration does nothing beyond what `install.sh` does.
@@ -885,6 +1099,10 @@ Notes:
 PiPup runs an **unauthenticated** HTTP server on each TV, so any device on the network can show
 popups (including arbitrary JavaScript via a `web` popup). Keep PiPup TVs on a **trusted network
 segment**. See the [app's Security section](https://github.com/mhoogenbosch/PiPup#security).
+
+The one path with a login is the picture of the screen (app ≥ 1.0.0): it is off until you switch it on
+under *Advanced install*, and then takes a token that only ADB can set. See
+[The app in front and a picture of the screen](#the-app-in-front-and-a-picture-of-the-screen-app--100).
 
 Button presses arrive over a local-only webhook. To stop a device on the LAN from forging a
 `pipup_button` event (which could drive a security-sensitive automation such as a door lock), this

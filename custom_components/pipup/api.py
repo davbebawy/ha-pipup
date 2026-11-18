@@ -19,6 +19,13 @@ _VERSION: str = json.loads(
     (Path(__file__).parent / "manifest.json").read_text(encoding="utf-8")
 )["version"]
 _HEADERS: dict[str, str] = {"X-HA-PiPup-Version": _VERSION}
+# Whether Home Assistant installs the app's updates by itself (automatic updates on, and
+# able to install on this TV). The app (>= 0.30.1) then skips its own "update available"
+# popup, whose Install button took the remote's focus mid-film (PiPup #76).
+AUTO_UPDATE_HEADER = "X-HA-PiPup-Auto-Update"
+
+# seconds the app spends after a press watching the view for `changed` (app >= 0.32.0-beta.2)
+CLICK_WATCH = 2
 
 
 class PiPupError(Exception):
@@ -38,12 +45,21 @@ class PiPupClient:
         self._base = f"http://{host}:{port}"
         self.host = host
         self.port = port
+        # set by the coordinator after each /state; None until then (header left out)
+        self.auto_update: bool | None = None
+
+    @property
+    def _headers(self) -> dict[str, str]:
+        """Headers for every request: the version, and the automatic-update flag once known."""
+        if self.auto_update is None:
+            return _HEADERS
+        return {**_HEADERS, AUTO_UPDATE_HEADER: "on" if self.auto_update else "off"}
 
     async def state(self) -> dict[str, Any]:
         """Fetch /state from the device."""
         try:
             async with self._session.get(
-                f"{self._base}/state", headers=_HEADERS,
+                f"{self._base}/state", headers=self._headers,
                 timeout=aiohttp.ClientTimeout(total=10)
             ) as resp:
                 if resp.status == 400:
@@ -65,7 +81,7 @@ class PiPupClient:
             async with self._session.post(
                 f"{self._base}/notify",
                 json=payload,
-                headers=_HEADERS,
+                headers=self._headers,
                 timeout=aiohttp.ClientTimeout(total=10),
             ) as resp:
                 if resp.status != 200:
@@ -88,7 +104,7 @@ class PiPupClient:
             async with self._session.post(
                 f"{self._base}/notify",
                 data=form,
-                headers=_HEADERS,
+                headers=self._headers,
                 timeout=aiohttp.ClientTimeout(total=15),
             ) as resp:
                 if resp.status != 200:
@@ -107,7 +123,7 @@ class PiPupClient:
         """
         try:
             async with self._session.post(
-                f"{self._base}/update", headers=_HEADERS,
+                f"{self._base}/update", headers=self._headers,
                 timeout=aiohttp.ClientTimeout(total=15)
             ) as resp:
                 if resp.status == 400:
@@ -134,7 +150,7 @@ class PiPupClient:
             async with self._session.post(
                 f"{self._base}/power",
                 params={"state": state},
-                headers=_HEADERS,
+                headers=self._headers,
                 timeout=aiohttp.ClientTimeout(total=10),
             ) as resp:
                 if resp.status in (400, 501):
@@ -164,7 +180,7 @@ class PiPupClient:
             async with self._session.post(
                 f"{self._base}/permissions/fix",
                 params=params,
-                headers=_HEADERS,
+                headers=self._headers,
                 timeout=aiohttp.ClientTimeout(total=15),
             ) as resp:
                 if resp.status in (400, 501):
@@ -202,7 +218,7 @@ class PiPupClient:
         try:
             async with self._session.get(
                 f"{self._base}/permissions/diagnose",
-                headers=_HEADERS,
+                headers=self._headers,
                 timeout=aiohttp.ClientTimeout(total=10),
             ) as resp:
                 if resp.status != 200:
@@ -225,7 +241,7 @@ class PiPupClient:
             async with self._session.post(
                 f"{self._base}/cancel",
                 params=params,
-                headers=_HEADERS,
+                headers=self._headers,
                 timeout=aiohttp.ClientTimeout(total=10),
             ) as resp:
                 if resp.status != 200:
@@ -247,7 +263,7 @@ class PiPupClient:
             async with self._session.post(
                 f"{self._base}/settings",
                 params=values or None,
-                headers=_HEADERS,
+                headers=self._headers,
                 timeout=aiohttp.ClientTimeout(total=10),
             ) as resp:
                 if resp.status == 400 and not values:
@@ -266,7 +282,7 @@ class PiPupClient:
         try:
             async with self._session.get(
                 f"{self._base}/apps",
-                headers=_HEADERS,
+                headers=self._headers,
                 timeout=aiohttp.ClientTimeout(total=10),
             ) as resp:
                 if resp.status == 400:
@@ -283,16 +299,169 @@ class PiPupClient:
             raise PiPupError(f"Cannot reach PiPup at {self._base}: {err}") from err
 
     async def launch(
-        self, package: str | None = None, uri: str | None = None, wake: bool = True
+        self,
+        package: str | None = None,
+        uri: str | None = None,
+        wake: bool = True,
+        click: str | None = None,
+        wait: int | None = None,
+        method: str | None = None,
     ) -> dict[str, Any]:
-        """Start an app or open a deep link (app >= 0.29.0)."""
+        """Start an app or open a deep link (app >= 0.29.0).
+
+        `click` (app >= 0.32.0) presses that view once the page is up, waiting up to
+        `wait` seconds for it (the app's default is 10 when `click` is given); `method`
+        "tap" (app >= 0.32.0-beta.2) touches it instead of an accessibility click.
+        """
         params = {k: v for k, v in (("package", package), ("uri", uri)) if v}
         if not wake:
             params["wake"] = "false"
-        return await self._control("/launch", params)
+        if click:
+            params["click"] = click
+            if wait is not None:
+                params["wait"] = str(wait)
+            if method:
+                params["method"] = method
+        # + CLICK_WATCH: after the press the app watches the view up to 1.5 s for `changed`
+        waits = (wait if wait is not None else 10) + CLICK_WATCH if click else 0
+        return await self._control("/launch", params, timeout=10 + waits)
+
+    async def click(
+        self, package: str, view_id: str, wait: int = 0, method: str | None = None
+    ) -> dict[str, Any]:
+        """Press a view in an app on the allowed list (app >= 0.32.0).
+
+        `method` "tap" (app >= 0.32.0-beta.2) touches the view instead of an accessibility
+        click. The app answers 403 for an app that is not allowed, 404 when the view did not
+        show up within `wait` seconds, and 501 when its control service is off (or, for a
+        tap, may not tap). Since 0.32.0-beta.2 the answer has `method` and `changed`.
+        """
+        params = {"package": package, "id": view_id}
+        if wait:
+            params["wait"] = str(wait)
+        if method:
+            params["method"] = method
+        return await self._control("/click", params, timeout=10 + wait + CLICK_WATCH)
+
+    async def media(self) -> dict[str, Any]:
+        """The active media session (app >= 0.32.0); {"package": None} when idle.
+
+        501 (media session access not granted, or a low-RAM device) and 400 (an app
+        without /media) are raised as PiPupUnsupportedError.
+        """
+        try:
+            async with self._session.get(
+                f"{self._base}/media", headers=self._headers,
+                timeout=aiohttp.ClientTimeout(total=10)
+            ) as resp:
+                text = await resp.text()
+                try:
+                    body = json.loads(text) if text else {}
+                except ValueError:
+                    body = {"message": text}
+                if not isinstance(body, dict):
+                    body = {"message": text}
+                if resp.status == 200:
+                    return body
+                if resp.status == 400:
+                    raise PiPupUnsupportedError("app has no /media (needs >= 0.32.0)")
+                message = body.get("message") or text
+                if resp.status == 501:
+                    raise PiPupUnsupportedError(message)
+                raise PiPupError(f"media failed ({resp.status}): {message}")
+        except PiPupError:
+            raise
+        except (aiohttp.ClientError, TimeoutError) as err:
+            raise PiPupError(f"Cannot reach PiPup at {self._base}: {err}") from err
+
+    async def media_art(self, package: str | None = None) -> tuple[bytes | None, str | None]:
+        """The artwork of the media session (app >= 0.32.0-beta.4): (bytes, content type).
+
+        (None, None) when the session has no artwork (404). 501 (no media session
+        access) and 400 (an app without /media/art) are raised as PiPupUnsupportedError.
+        """
+        try:
+            async with self._session.get(
+                f"{self._base}/media/art",
+                params={"package": package} if package else None,
+                headers=self._headers,
+                timeout=aiohttp.ClientTimeout(total=10),
+            ) as resp:
+                if resp.status == 200:
+                    return await resp.read(), resp.content_type or "image/jpeg"
+                if resp.status == 404:
+                    return None, None
+                text = await resp.text()
+                try:
+                    body = json.loads(text) if text else {}
+                except ValueError:
+                    body = {}
+                message = (body.get("message") if isinstance(body, dict) else None) or text
+                if resp.status == 400:
+                    raise PiPupUnsupportedError("app has no /media/art (needs >= 0.32.0-beta.4)")
+                if resp.status == 501:
+                    raise PiPupUnsupportedError(message)
+                raise PiPupError(f"media/art failed ({resp.status}): {message}")
+        except PiPupError:
+            raise
+        except (aiohttp.ClientError, TimeoutError) as err:
+            raise PiPupError(f"Cannot reach PiPup at {self._base}: {err}") from err
+
+    async def screen(self, token: str, width: int | None = None) -> bytes | None:
+        """A picture of the screen as JPEG (app >= 0.33.0, PiPup #89).
+
+        None while the screen is off (409) or when asked too fast (429). 501 (not
+        switched on, Android < 11) and 400 (an app without /screen.jpg) are raised as
+        PiPupUnsupportedError; 401 (the app has another token) as PiPupError.
+        """
+        try:
+            async with self._session.get(
+                f"{self._base}/screen.jpg",
+                params={"width": str(width)} if width else None,
+                headers={**self._headers, "X-PiPup-Token": token},
+                timeout=aiohttp.ClientTimeout(total=10),
+            ) as resp:
+                if resp.status == 200:
+                    return await resp.read()
+                if resp.status in (409, 429):
+                    return None
+                text = await resp.text()
+                try:
+                    body = json.loads(text) if text else {}
+                except ValueError:
+                    body = {}
+                message = (body.get("message") if isinstance(body, dict) else None) or text
+                if resp.status == 400 and "width" not in message:
+                    raise PiPupUnsupportedError("app has no /screen.jpg (needs >= 0.33.0)")
+                if resp.status == 501:
+                    raise PiPupUnsupportedError(message)
+                raise PiPupError(f"screen.jpg failed ({resp.status}): {message}")
+        except PiPupError:
+            raise
+        except (aiohttp.ClientError, TimeoutError) as err:
+            raise PiPupError(f"Cannot reach PiPup at {self._base}: {err}") from err
+
+    async def seek(
+        self, ms: int | None = None, by: int | None = None, package: str | None = None
+    ) -> dict[str, Any]:
+        """Seek the media session (app >= 0.32.0): to `ms`, or `by` ± ms.
+
+        Exactly one of the two. 404 = nothing playing, 409 = the app does not allow
+        seeking, 501 = no media session access.
+        """
+        if (ms is None) == (by is None):
+            raise ValueError("give exactly one of ms or by")
+        params = {"ms": str(ms)} if ms is not None else {"by": str(by)}
+        if package:
+            params["package"] = package
+        return await self._control("/media/seek", params)
 
     async def key(self, key: str) -> dict[str, Any]:
-        """Send a media key, or home/back (app >= 0.29.0)."""
+        """Send a media key, or home/back (app >= 0.29.0).
+
+        App >= 0.32.0-beta.4 sends a media key to the playing app's media session when it
+        can (answer `via: session`), else as a media-button event (`via: media_key`).
+        """
         return await self._control("/key", {"key": key})
 
     async def volume(
@@ -311,18 +480,21 @@ class PiPupClient:
             params["mute"] = mute
         return await self._control("/volume", params)
 
-    async def _control(self, path: str, params: dict[str, str]) -> dict[str, Any]:
+    async def _control(
+        self, path: str, params: dict[str, str], timeout: float = 10
+    ) -> dict[str, Any]:
         """POST a TV-control call; the app answers JSON with ok + message.
 
         501 (this device cannot, e.g. a fixed volume) is raised as
         PiPupUnsupportedError, every other failure as PiPupError with the app's message.
+        `timeout` is longer for calls the app holds while it waits for a view.
         """
         try:
             async with self._session.post(
                 f"{self._base}{path}",
                 params=params or None,
-                headers=_HEADERS,
-                timeout=aiohttp.ClientTimeout(total=10),
+                headers=self._headers,
+                timeout=aiohttp.ClientTimeout(total=timeout),
             ) as resp:
                 text = await resp.text()
                 try:

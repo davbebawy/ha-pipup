@@ -7,7 +7,202 @@ Every version below has a [GitHub release](https://github.com/mhoogenbosch/ha-pi
 full story in English and Dutch. Features marked *(app ≥ x.y.z)* need a matching version of the
 [PiPup app](https://github.com/mhoogenbosch/PiPup) on the TV.
 
-## [Unreleased]
+## [Unreleased — v2.0.0]
+Everything from the 1.32.0 and 1.33.0 test releases (PiPup #83, #88, #89), in one release, *with app 1.0.0*.
+There is no 1.32.0 or 1.33.0 release. With these PiPup covers almost everything the Android TV (ADB)
+integration offers, so both get a new major number. **Nothing breaks:** everything new is off until you
+switch it on under *Advanced install*, and a TV on app 0.31.0 works as before. Asked for and tested by
+@Ltek and @DragonFlye.
+### Added
+- **What is playing, in any app** *(app ≥ 1.0.0, media session access)*: the media player shows the app that
+  holds the media session, **playing / paused / buffering / idle**, title, artist, album, position and
+  duration, its **artwork** as the entity picture, and a **seek bar**. Action **`pipup.seek`** jumps to a
+  `position` or by an `offset`.
+- **Pressing a button in an app** *(app ≥ 1.0.0, click list)*: action **`pipup.click`**, and `click` / `wait`
+  on **`pipup.launch_app`**, so one call opens a title and presses Play. `method`: `click` (default), `tap`
+  (devices with touch input) or `ok` (focus and OK, as the remote does; below Android 13 OK goes over ADB).
+  With `response_variable` both return each TV's answer, including `changed`.
+- **The app in front** *(app ≥ 1.0.0, usage access)*: the media player's `source` is the app on screen, also
+  on the launcher or in a menu, and `app_id` / `app_name` are that app when no session is active.
+- **A picture of the screen** *(app ≥ 1.0.0, Android 11+)*: a **Screen** camera, and the screen as the media
+  player's picture while nothing with artwork plays (renewed at most every 30 seconds). Saving makes a
+  token and sends it over ADB; the app answers only to that token. The token is left out of diagnostics.
+- **Advanced install** got four switches, each applied over ADB when you save: *What is playing (media
+  session access)*, *Apps PiPup may press buttons in*, *The app in front (usage access)* and *A picture of
+  the screen*. Only what you change is sent. An error is shown at the section, and saving refuses an option
+  the app on the TV is too old for.
+- **Beta versions of the app** (*Advanced install*): the update entity also offers the app's test releases
+  and installs them over ADB.
+- **`poster_mode`** on `pipup.show` *(app ≥ 1.0.0, PiPup #87 by @rshadow)*: `fit`, `fill`, `stretch` or
+  `center` places the poster without it resizing the media area.
+- **`software_decoder`** on `pipup.show` and a per-TV **Video decoder** option *(app ≥ 0.17.2)*, for TVs
+  that freeze on stacked video popups while live TV holds the hardware decoder (#60, @bboykaos).
+- Media player attributes `media_access`, `click_service` and `click_packages`, to check the set-up.
+### Changed
+- **Play, pause, stop, next and previous reach the playing app**: with media session access they go into
+  the app's session (Plex ignored the media key). A TV without a session but with a tested ADB setup gets
+  the key over ADB.
+- **Waking is checked**: `media_player.turn_on`, the screen switch and `pipup.launch_app` send
+  `KEYCODE_WAKEUP` over ADB when the app could not turn the screen on (on a TV with a tested ADB setup).
+- An ADB install brings back the control service, the media listener and usage access when the reinstall
+  switched them off, and restarts the control service so it gets the new version's capabilities.
+### Fixed
+- A `null` entry in the TV's accessibility list is dropped when ha-pipup next writes the list.
+### Upgrading
+- From 1.31.0: install 2.0.0 and restart Home Assistant, then update the app to 1.0.0 with the update entity.
+  Switch the new parts on afterwards under *Advanced install*: they need app 1.0.0 on the TV first.
+
+## [v2.0.0b1] — 2026-11-15 (test release: last beta before 2.0.0)
+Pre-release for testing *(app 1.0.0-beta.1)*; HACS only offers it with *Show beta versions* on. The next
+release is **2.0.0**, with app **1.0.0**: everything from the 1.32.0 and 1.33.0 betas in one release.
+PiPup now covers almost everything the Android TV (ADB) integration did, so both get a new major number.
+Nothing breaks: there is no 1.32.0/1.33.0 (app 0.32.0/0.33.0) release, and where this changelog or the
+README says "app ≥ 0.32.0" or "≥ 0.33.0", app 1.0.0 has it.
+### Fixed
+- **An error in *Advanced install* is now shown at that section**, not at the top of the form. The form
+  is long, so after changing a switch at the bottom the reason it was not saved was out of sight, and it
+  looked as if the settings did not stick (PiPup #91, @Ltek). The two "needs a newer app" messages now
+  also say that nothing was saved and to update the app first, and name app 1.0.0.
+
+## [v1.33.0b1] — 2026-11-14 (test release for PiPup #88 and #89: the app in front, a picture of the screen)
+Pre-release for testing *(app ≥ 0.33.0, test build 0.33.0-beta.1)*; HACS only offers it with *Show beta versions* on.
+Asked for by @Ltek (PiPup #83) and @DragonFlye (#61). Both are off until switched on under *Advanced install*.
+### Added
+- **The app in front** *(app ≥ 0.33.0)*: option *The app in front (usage access)*, granted over ADB when
+  you save. The media player's `source` is then the app on screen, also when nothing plays, and `app_id` /
+  `app_name` are that app when no media session is active. Without the option `source` stays the app PiPup
+  launched last.
+- **A picture of the screen** *(app ≥ 0.33.0, Android 11+)*: option *A picture of the screen*. Saving makes
+  a token, sends it to the app over ADB and switches on PiPup's control service. That adds a **Screen**
+  camera, and the media player shows the screen while nothing with artwork plays (renewed at most every
+  30 seconds). No picture while the screen is off; protected video comes out black. Switching it off clears
+  the token on the TV. The token is left out of diagnostics.
+### Changed
+- Emptying the click list no longer switches the control service off while the screenshot is on, and the
+  other way round: the two share that service.
+- An ADB install grants usage access again when the option is on.
+
+## [v1.32.0b4] — 2026-11-13 (fourth test release for PiPup #83: play/pause to the session, artwork, video decoder)
+Pre-release for testing *(app ≥ 0.32.0, test build 0.32.0-beta.4)*; HACS only offers it with *Show beta versions* on.
+### Added
+- **Artwork on the media player** *(app ≥ 0.32.0-beta.4)*: the media session's picture (cover, poster or
+  the app's icon, whatever the app publishes) is the entity picture, served through Home Assistant's image
+  proxy. It follows the app's `artKey`, so a new title brings a new picture. Asked for by @DragonFlye (#61).
+- **`software_decoder` on `pipup.show`** *(app ≥ 0.17.2)* and a per-TV **Video decoder** option
+  (auto / hardware / software) for the video route (`video_url`, `camera_mode: stream`). The call wins over
+  the option; *auto* leaves the choice to the app, as before. A TCL with MediaTek on Android 8 froze on
+  stacked video popups while Live TV held the hardware decoder, and played them in software without
+  trouble. Asked for by @bboykaos (#60).
+- **`poster_mode` on `pipup.show`** *(app ≥ 0.32.0-beta.4, PiPup #87 by @rshadow)*: `fit`, `fill`,
+  `stretch` or `center` places the poster in the media area without the poster resizing that area (a 4:3
+  snapshot over a 16:9 stream). Left out, nothing changes.
+### Fixed
+- **Play, pause, stop, next and previous reach the playing app.** @Ltek's TCL with Plex ignored all of
+  them (PiPup #83): the app sent media-button events, which Android routes in a way Plex does not act on.
+  App 0.32.0-beta.4 sends them to the app's media session instead. A TV without a session (no media
+  access, nothing reported, an older app) but with a tested ADB setup now gets the key over ADB, pressed
+  in the app on screen as the remote does. The media player's buttons and `pipup.send_key` take the same
+  route; home and back still go through the app.
+
+## [v1.32.0b3] — 2026-11-11 (third test release for PiPup #83: `method: ok`, waking over ADB, beta APKs)
+Pre-release for testing *(app ≥ 0.32.0, test build 0.32.0-beta.3)*; HACS only offers it with *Show beta versions* on.
+### Added
+- **`method: ok` on `pipup.click` and `pipup.launch_app`** *(app ≥ 0.32.0-beta.3)*: the app gives the view the
+  focus and OK is pressed, the way the remote does. On Android 13+ the app presses OK; below that only ADB
+  can, so ha-pipup sends `KEYCODE_DPAD_CENTER` over ADB when the app answers that it focused the view
+  (`pressed_over_adb: true`; `changed` is then unknown). Needs a tested ADB setup on that TV (*Advanced
+  install*: install method ADB, media access or a click list); without it the call fails with that hint.
+  Why: `tap` cannot work on most TVs. Android drops taps from apps on Android 11 without a touchscreen and
+  on Android 12+ without `faketouch`; @Ltek's TCL answered "the tap was cancelled" every time.
+- **Beta versions of the app** (*Advanced install*): the update entity also offers the app's prereleases
+  and installs them over ADB. Only with the ADB install (the app's own update only knows releases);
+  saving it with another install method says so. Asked for by @Ltek, to test fixes sooner.
+### Fixed
+- **Waking a TV the app could not wake.** `media_player.turn_on`, the screen switch and `launch_app` (with
+  `wake`) now check the app's answer *(app ≥ 0.32.0-beta.3: `reached`)* and send `KEYCODE_WAKEUP` over ADB
+  when the screen stayed off, on a TV with a tested ADB setup (a warning in the log otherwise).
+  `launch_app` wakes a TV whose screen is off before it opens the app. On @Ltek's TCL the app's wake left
+  the screen off and Plex was opened on a dark TV.
+- **A `null` entry in the accessibility list is dropped** when ha-pipup next writes the list. The readme's
+  hand-written append before app 0.32.0 kept it (`null:nl.rogro82.pipup/…`); harmless, but untidy.
+
+## [v1.32.0b2] — 2026-11-09 (second test release for PiPup #83: tap, longer wait, `changed`)
+Pre-release for testing *(app ≥ 0.32.0, test build 0.32.0-beta.2)*; HACS only offers it with *Show beta versions* on.
+### Added
+- **`method` on `pipup.click` and `pipup.launch_app`** *(app ≥ 0.32.0-beta.2)*: `click` (an accessibility
+  click, the default) or `tap` (a touch on the centre of the view). Plex (React Native) ignores the click:
+  @Ltek's test found `action-button-watch` and "clicked" it, but the film only started with a real touch.
+- **Both actions can respond** (`response_variable`): per TV the app's answer under `tvs`, with `method` and
+  **`changed`** *(app ≥ 0.32.0-beta.2)*: whether the pressed view left the screen, moved, or its app left the
+  front within 1.5 s. A hint: a button that only changes its own label reads as `false`.
+### Changed
+- **`wait` up to 30 s** (was 15): a cold start of Plex took longer than 10 s. Apps before 0.32.0-beta.2
+  still stop at 15 and answer 400 above that.
+- **The control service is switched off and on** when the click list is saved while it is already on, and
+  after an ADB install that it survived. After an app update Android keeps binding an enabled service with
+  the old version's capabilities: going from app beta.1 to beta.2 it could not tap until restarted.
+
+## [v1.32.0b1] — 2026-11-08 (test release for PiPup #83: what is playing, seek, press a button)
+Pre-release for testing *(app ≥ 0.32.0, test build 0.32.0-beta.1)*; HACS only offers it with *Show beta versions* on.
+### Added
+- **What is playing, in any app** (PiPup #83, suggested by @Ltek). With media session access the media player
+  shows the app that holds the media session: **playing / paused / buffering / idle**, title, artist, album,
+  position and duration, and `app_id` / `app_name`. It also gets a **seek bar** (`media_player.media_seek`).
+  Without the access, or with an older app, the media player behaves exactly as before.
+- **`pipup.seek`**: to a `position` (seconds), or by an `offset` (± seconds, e.g. −10 for "back ten seconds");
+  optional `package` to seek that app's session.
+- **`pipup.click`**: presses a view in an app by its resource ID or Compose test tag (`package`, `id`, `wait`
+  up to 15 s for the view to appear), for example Plex's `action-button-watch`. **`pipup.launch_app`** got
+  `click` and `wait`, so one call opens a title and presses Play.
+- **Advanced install** has two new fields, applied over ADB when you save: **What is playing (media session
+  access)** and **Apps PiPup may press buttons in**. The second one switches the app's separate control
+  service on (a list) or off (empty) and hands the app the list. Both only change what you change: a grant
+  given earlier with ADB stays as it is.
+- Media player attributes `media_access` (`granted` / `not_granted` / `low_ram`), `click_service` and
+  `click_packages`, to check the set-up.
+### Changed
+- An ADB install now also brings back the app's control service and media listener when the reinstall switched
+  them off, not only the screen-off accessibility service.
+
+## [v1.31.0] — 2026-11-08 (video buffer; automatic updates and reload on the device page)
+### Added
+- **`buffer_ms` on `pipup.show`** for `video_url` and camera streams *(app ≥ 0.31.0, older apps ignore it)*
+  (PiPup #79). ExoPlayer buffers 2.5 s before it starts, so an RTSP popup ran 3–4 s behind the camera, too
+  late to talk back through an intercom or doorbell. With `buffer_ms: 150` it is about 1 s. 100–10000 ms.
+- **Automatic updates switch** on the device page (#53, suggested by @Ltek): the same option as in
+  Advanced install, so an automation can pause the updates. Turning it on is refused where the nightly
+  update could not install by itself (Android < 12 with the app's own update); the install method and the
+  quiet window stay in the options. Not created with the update source `off`.
+- **Reload button** on the device page (#53): reloads the TV's entry. A HACS update of ha-pipup itself
+  still needs a Home Assistant restart.
+### Changed
+- The default-position select and the new switch redraw at once after a change in the options flow,
+  instead of at the next poll or push.
+
+## [v1.30.3] — 2026-11-08 (ready for Home Assistant 2026.12: a TV at a new address)
+### Fixed
+- **A TV that moves to a new IP address is picked up again on Home Assistant 2026.12** (#55, reported by @Ltek).
+  When discovery (or adding the TV again) finds it at another address, the config flow updates the entry. Until now
+  Home Assistant then reloaded the entry itself and logged *"has an update listener and should use it for scheduling a
+  reload"*. From 2026.12 Home Assistant leaves that reload to the integration's update listener, which did not look at
+  the address, so PiPup would have kept talking to the old one. The listener now reloads when host or port changed, and
+  the flow no longer asks Home Assistant to do it. On 2026.11 and earlier nothing changes except that the warning is gone.
+### Docs
+- Release links added for v1.11.0 and later at the bottom of this file.
+
+## [v1.30.2] — 2026-11-04 (no Install popup while Home Assistant updates; keep-alive example)
+### Fixed
+- **The app's own "update available" popup stays away while automatic updates are on** *(app ≥ 0.30.1)*
+  (PiPup #76). Its Install button took the remote's focus, so an OK meant for Plex or Prime Video
+  started an install, and on Android < 12 the confirmation then took over the screen. Every request
+  now carries `X-HA-PiPup-Auto-Update: on|off`, `on` only when the nightly update can actually install
+  on that TV (the same test as the nightly run, now one function).
+### Docs
+- **TCL keep-alive example:** it now runs only while the home screen is in front (`app_id` of the
+  Android TV media player), instead of whenever the TV is not `playing`. The integration decides
+  `playing` per app, so the restart (open PiPup, press Home) could throw you out of a film (PiPup #76).
+  The section now starts with the app's accessibility service, which usually makes the automation
+  unnecessary.
 
 ## [v1.30.1] — 2026-10-25 (ADB install on slow TVs)
 ### Fixed
@@ -462,6 +657,46 @@ Companion to [app v0.7.0](https://github.com/mhoogenbosch/PiPup/releases/tag/v0.
 - First releases: sensors, button, select and update entity, name suffix, own brand images, `muted`
   (on by default), per-TV defaults for every field, and MJPEG camera mode as the safe default.
 
+[v2.0.0b1]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v2.0.0b1
+[v1.33.0b1]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.33.0b1
+[v1.32.0b4]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.32.0b4
+[v1.32.0b3]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.32.0b3
+[v1.32.0b2]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.32.0b2
+[v1.32.0b1]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.32.0b1
+[v1.31.0]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.31.0
+[v1.30.3]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.30.3
+[v1.30.2]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.30.2
+[v1.30.1]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.30.1
+[v1.30.0]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.30.0
+[v1.29.0]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.29.0
+[v1.28.1]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.28.1
+[v1.28.0]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.28.0
+[v1.27.0]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.27.0
+[v1.26.0]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.26.0
+[v1.25.0]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.25.0
+[v1.24.1]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.24.1
+[v1.24.0]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.24.0
+[v1.23.1]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.23.1
+[v1.23.0]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.23.0
+[v1.22.0]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.22.0
+[v1.21.0]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.21.0
+[v1.20.0]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.20.0
+[v1.19.0]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.19.0
+[v1.18.1]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.18.1
+[v1.18.0]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.18.0
+[v1.17.1]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.17.1
+[v1.17.0]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.17.0
+[v1.16.0]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.16.0
+[v1.15.2]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.15.2
+[v1.15.1]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.15.1
+[v1.15.0]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.15.0
+[v1.14.0]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.14.0
+[v1.13.1]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.13.1
+[v1.13.0]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.13.0
+[v1.12.0]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.12.0
+[v1.11.2]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.11.2
+[v1.11.1]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.11.1
+[v1.11.0]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.11.0
 [v1.10.1]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.10.1
 [v1.10.0]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.10.0
 [v1.9.1]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.9.1

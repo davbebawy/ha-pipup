@@ -14,6 +14,7 @@ from custom_components.pipup.adb import (
     PiPupAdb,
     ReleaseApk,
     async_download_apk,
+    auto_update_installs,
     effective_method,
     release_apk,
 )
@@ -59,6 +60,52 @@ STATE = {
 def test_effective_method(options, data, expected) -> None:
     """Default = app; Auto follows the app's `silent` flag, then the Android version."""
     assert effective_method(options, data) == expected
+
+
+@pytest.mark.parametrize(
+    ("options", "data", "expected"),
+    [
+        ({**AUTO, "auto_update": False}, {"update": {"silent": True}}, False),
+        ({}, {"update": {"silent": True}}, False),  # off by default
+        ({**AUTO, "auto_update": True}, {"update": {"silent": False}}, True),  # ADB
+        ({**AUTO, "auto_update": True}, {"update": {"silent": True}}, True),  # app, silent
+        ({"install_method": "adb", "auto_update": True}, {"update": {"silent": True}}, True),
+        # the app's own update would wait for the remote: nothing installs at night
+        ({"install_method": "app", "auto_update": True}, {"update": {"silent": False}}, False),
+        ({"install_method": "app", "auto_update": True}, {"device": {"android": "11"}}, False),
+    ],
+)
+def test_auto_update_installs(options, data, expected) -> None:
+    """True only when the nightly update can install on this TV by itself."""
+    assert auto_update_installs(options, data) is expected
+
+
+async def test_auto_update_header(hass: HomeAssistant) -> None:
+    """The header is left out until known, then follows the options on every poll."""
+    from custom_components.pipup.api import PiPupClient
+
+    client = PiPupClient(MagicMock(), "192.168.1.14", 7979)
+    assert "X-HA-PiPup-Auto-Update" not in client._headers
+    client.auto_update = True
+    assert client._headers["X-HA-PiPup-Auto-Update"] == "on"
+    assert client._headers["X-HA-PiPup-Version"]  # the version stays
+    client.auto_update = False
+    assert client._headers["X-HA-PiPup-Auto-Update"] == "off"
+
+    entry, patchers = await _setup(hass, dict(STATE), {**AUTO, "auto_update": True})
+    try:
+        coordinator = entry.runtime_data
+        assert coordinator.client.auto_update is True
+        hass.config_entries.async_update_entry(
+            entry, options={**entry.options, "auto_update": False}
+        )
+        await coordinator.async_refresh()
+        assert coordinator.client.auto_update is False
+    finally:
+        await hass.config_entries.async_unload(entry.entry_id)
+        await hass.async_block_till_done()
+        for p in patchers:
+            p.stop()
 
 
 def test_release_apk_picks_apk_and_digest() -> None:
@@ -123,8 +170,10 @@ async def test_install_steps(hass: HomeAssistant) -> None:
 
     async def shell(command, **_):
         device.calls.append(command)
-        if command.startswith("settings get"):
+        if command == "settings get secure enabled_accessibility_services":
             return next(reads)
+        if command.startswith("settings get"):
+            return "null"  # no media listener granted
         return "Success" if command.startswith("pm install") else ""
 
     device.shell.side_effect = shell
@@ -360,7 +409,7 @@ async def test_options_no_adb_test_when_unchanged(hass: HomeAssistant) -> None:
                 result["flow_id"], _section(install_method="adb")
             )
             assert result["type"] == "form"
-            assert result["errors"] == {"base": "adb_cannot_connect"}
+            assert result["errors"] == {"advanced_install": "adb_cannot_connect"}
         assert entry.options["install_method"] == "app"
     finally:
         for p in patchers:
@@ -635,11 +684,12 @@ async def test_options_error_keeps_entered_values(hass: HomeAssistant) -> None:
                 result["flow_id"],
                 {"default_duration": 42, **_section(install_method="adb", adb_port=5556)},
             )
-        assert result["errors"] == {"base": "adb_cannot_connect"}
+        assert result["errors"] == {"advanced_install": "adb_cannot_connect"}
         schema = {str(k): k for k in result["data_schema"].schema}
         assert schema["default_duration"].default() == 42
         section_schema = result["data_schema"].schema[schema["advanced_install"]].schema.schema
-        defaults = {str(k): k.default() for k in section_schema}
+        # fields without a default (the click list: suggested value, so it can be cleared)
+        defaults = {str(k): k.default() for k in section_schema if callable(k.default)}
         assert defaults["install_method"] == "adb"
         assert defaults["adb_port"] == 5556
     finally:
