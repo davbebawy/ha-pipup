@@ -478,7 +478,8 @@ async def test_media_access(hass: HomeAssistant) -> None:
 async def test_install_restores_every_grant(hass: HomeAssistant) -> None:
     """A reinstall that switched both services and the listener off gets them back."""
     device = _fake_device({"pm install": "Success"})
-    access_reads = iter([f"nl.rogro82.pipup/.PiPupAccessibilityService:{CONTROL}", "null"])
+    # before, reset by the install, back after the put (read back: grant self-heal)
+    access_reads = iter([f"nl.rogro82.pipup/.PiPupAccessibilityService:{CONTROL}", "null", f"{ACCESS}:{CONTROL}"])
     listener_reads = iter([LISTENER, "null"])
 
     async def shell(command, **_):

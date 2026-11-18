@@ -82,6 +82,7 @@
               "install_method": "Installatiemethode",
               "adb_port": "ADB-poort",
               "adb_key": "ADB-sleutel",
+              "adb_regrant": "Verloren rechten via ADB terugzetten",
               "auto_update": "Automatische updates",
               "beta_updates": "Bèta-versies van de app",
               "quiet_start": "Rustig venster vanaf",
@@ -100,7 +101,8 @@
               "media_access": "Laat PiPup de actieve mediasessie van elke app lezen (titel, spelen of pauze, positie) en erin zoeken, voor de mediaspeler. Wordt bij opslaan via ADB gegeven; het is een toegang voor meldingen-luisteraars, maar PiPup leest geen meldingen. Android negeert hem op toestellen met weinig geheugen. App 1.0.0 of nieuwer.",
               "click_packages": "Pakketnamen gescheiden door komma's, bijv. com.plexapp.android. Ingevuld: zet de aparte bedieningsdienst van PiPup aan (een toegankelijkheidsdienst die alleen tijdens een klik-aanroep naar het scherm kijkt, alleen in deze apps, en er niets van teruggeeft) en zet deze lijst bij opslaan via ADB. Leeg: zet de bedieningsdienst uit. App 1.0.0 of nieuwer.",
               "foreground_app": "Laat PiPup melden welke app op het scherm staat, ook als er niets speelt (de launcher, een menu): de bron van de mediaspeler, en zijn app als er geen mediasessie actief is. Wordt bij opslaan via ADB gegeven. PiPup leest alleen pakketnamen en tijden, niets van wat er op het scherm staat. App 1.0.0 of nieuwer.",
-              "screenshot": "Voegt een camera toe met wat er op het tv-scherm staat, en toont het scherm als afbeelding van de mediaspeler zolang er niets met artwork speelt. Opslaan maakt een token, stuurt dat via ADB naar de app en zet de bedieningsdienst van PiPup aan (die de afbeelding maakt). De app antwoordt alleen op een verzoek met dat token, één afbeelding per verzoek; beveiligde video (Netflix en dergelijke) komt er zwart uit. Android 11 of nieuwer, app 1.0.0 of nieuwer. Uit: wist het token op de tv."
+              "screenshot": "Voegt een camera toe met wat er op het tv-scherm staat, en toont het scherm als afbeelding van de mediaspeler zolang er niets met artwork speelt. Opslaan maakt een token, stuurt dat via ADB naar de app en zet de bedieningsdienst van PiPup aan (die de afbeelding maakt). De app antwoordt alleen op een verzoek met dat token, één afbeelding per verzoek; beveiligde video (Netflix en dergelijke) komt er zwart uit. Android 11 of nieuwer, app 1.0.0 of nieuwer. Uit: wist het token op de tv.",
+              "adb_regrant": "Als de app meldt dat een recht ontbreekt (elke herinstallatie zet ze terug), zet het via ADB terug: overlay, installeren, TCL auto-start, en de toegankelijkheidsdienst als die aan stond. Hooguit eens per 10 minuten. Test de verbinding bij opslaan."
             }
           }
         }

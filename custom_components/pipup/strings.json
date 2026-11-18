@@ -82,6 +82,7 @@
               "install_method": "Install method",
               "adb_port": "ADB port",
               "adb_key": "ADB key",
+              "adb_regrant": "Set lost permissions back over ADB",
               "auto_update": "Automatic updates",
               "beta_updates": "Beta versions of the app",
               "quiet_start": "Quiet window from",
@@ -100,7 +101,8 @@
               "media_access": "Lets PiPup read the active media session of any app (title, playing or paused, position) and seek it, for the media player. Granted over ADB when you save; it is a notification-listener grant, but PiPup reads no notifications. Android ignores it on low-RAM devices. App 1.0.0 or newer.",
               "click_packages": "Package names separated by commas, e.g. com.plexapp.android. Filled in: switches on PiPup's separate control service (an accessibility service that looks at the screen only during a click call, only in these apps, and returns nothing from it) and sets this list over ADB when you save. Empty: switches the control service off. App 1.0.0 or newer.",
               "foreground_app": "Lets PiPup report which app is on screen, also when nothing plays (the launcher, a menu): the media player's source, and its app when no media session is active. Granted over ADB when you save. PiPup reads package names and times only, nothing of what is on the screen. App 1.0.0 or newer.",
-              "screenshot": "Adds a camera with what is on the TV's screen, and shows the screen as the media player's picture while nothing with artwork plays. Saving makes a token, sends it to the app over ADB and switches on PiPup's control service (which takes the picture). The app answers only a request with that token, one picture per request; protected video (Netflix and such) comes out black. Android 11 or newer, app 1.0.0 or newer. Off: clears the token on the TV."
+              "screenshot": "Adds a camera with what is on the TV's screen, and shows the screen as the media player's picture while nothing with artwork plays. Saving makes a token, sends it to the app over ADB and switches on PiPup's control service (which takes the picture). The app answers only a request with that token, one picture per request; protected video (Netflix and such) comes out black. Android 11 or newer, app 1.0.0 or newer. Off: clears the token on the TV.",
+              "adb_regrant": "When the app reports a permission missing (every reinstall resets them), set it back over ADB: overlay, install, TCL auto-start, and the accessibility service if it was on. At most once per 10 minutes. Tests the connection when you save."
             }
           }
         }
