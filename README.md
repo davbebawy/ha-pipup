@@ -1175,3 +1175,11 @@ Remove the device via Settings → Devices & Services; re-adding it restores eve
 See [CHANGELOG.md](CHANGELOG.md) — every version also has a
 [GitHub release](https://github.com/mhoogenbosch/ha-pipup/releases) with the full story in English and
 Dutch. Features that need a matching app version are marked there.
+
+## Running the tests
+
+Python 3.14 (3.13 resolves to an old Home Assistant and about 100 tests fail), with the camera and stream extras:
+
+```
+uv run --no-project --python 3.14 --with pytest-homeassistant-custom-component --with 'adb-shell[async]' --with aiofiles --with PyTurboJPEG --with av --with numpy -- python -m pytest -q
+```
