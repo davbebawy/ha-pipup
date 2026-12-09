@@ -6,6 +6,9 @@
     "logbook",
     "stream"
   ],
+  "categories": [
+    "media_entertainment.tv_streaming"
+  ],
   "codeowners": [
     "@mhoogenbosch"
   ],
@@ -22,7 +25,7 @@
   "requirements": [
     "adb-shell[async]>=0.4.4"
   ],
-  "version": "2.0.0b1+david.1",
+  "version": "2.0.1+david.1",
   "zeroconf": [
     "_pipup._tcp.local."
   ]

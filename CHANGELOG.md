@@ -7,7 +7,7 @@ Every version below has a [GitHub release](https://github.com/mhoogenbosch/ha-pi
 full story in English and Dutch. Features marked *(app ≥ x.y.z)* need a matching version of the
 [PiPup app](https://github.com/mhoogenbosch/PiPup) on the TV.
 
-## [v2.0.0b1+david.1] - 2026-11-18 (davbebawy fork: upstream 2.0.0b1 plus TV state push and grant self-heal)
+## [v2.0.1+david.1] - 2026-12-08 (davbebawy fork: upstream 2.0.1 plus TV state push and grant self-heal)
 Fork build, not an upstream release.
 ### Added
 - **TV state push** *(app with `watch`, 1.0.0-beta.1-david.1)*: option *Watch on the TV* sends a list of system properties and
@@ -18,7 +18,19 @@ Fork build, not an upstream release.
   back over ADB; at most once per 10 minutes, never during an app update; `last_regrant` in diagnostics.
   The accessibility write is read back and repeated once (the first one after an install may not stick).
 
-## [Unreleased — v2.0.0]
+## [Unreleased]
+
+## [v2.0.1] — 2026-12-02 (ready for the Marketplace catalog)
+No changes to how the integration works.
+### Added
+- **Category in the manifest** (`media_entertainment.tv_streaming`), so the Home Assistant
+  Marketplace can place the integration under *Media & entertainment → TV & streaming*.
+
+### Changed
+- The HACS check in CI runs without `ignore`, as the Marketplace catalog requires. The brands
+  check passes on the icon in `custom_components/pipup/brand/`.
+
+## [v2.0.0] — 2026-11-25 (what is playing, seek, click, the app in front, a picture of the screen; with app 1.0.0)
 Everything from the 1.32.0 and 1.33.0 test releases (PiPup #83, #88, #89), in one release, *with app 1.0.0*.
 There is no 1.32.0 or 1.33.0 release. With these PiPup covers almost everything the Android TV (ADB)
 integration offers, so both get a new major number. **Nothing breaks:** everything new is off until you
@@ -668,6 +680,8 @@ Companion to [app v0.7.0](https://github.com/mhoogenbosch/PiPup/releases/tag/v0.
 - First releases: sensors, button, select and update entity, name suffix, own brand images, `muted`
   (on by default), per-TV defaults for every field, and MJPEG camera mode as the safe default.
 
+[v2.0.1]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v2.0.1
+[v2.0.0]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v2.0.0
 [v2.0.0b1]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v2.0.0b1
 [v1.33.0b1]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.33.0b1
 [v1.32.0b4]: https://github.com/mhoogenbosch/ha-pipup/releases/tag/v1.32.0b4
