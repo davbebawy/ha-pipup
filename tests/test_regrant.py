@@ -184,7 +184,7 @@ async def test_turning_regrant_on_tests_adb(hass: HomeAssistant) -> None:
             result = await hass.config_entries.options.async_configure(
                 result["flow_id"],
                 {"advanced_install": {"install_method": "app", "adb_port": 5555,
-                                      "adb_key": "own", "adb_regrant": True}},
+                                      "adb_regrant": True}},
             )
         # 2.0.0b1: an Advanced install error shows at that section
         assert result["errors"] == {"advanced_install": "adb_cannot_connect"}

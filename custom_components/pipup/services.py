@@ -6,6 +6,7 @@ https://github.com/tonylofgren/aurora-smart-home
 from __future__ import annotations
 
 import asyncio
+from datetime import timedelta
 import logging
 import re
 import secrets
@@ -15,7 +16,13 @@ import voluptuous as vol
 
 from homeassistant.components import webhook as webhook_component
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
+from homeassistant.core import (
+    HomeAssistant,
+    ServiceCall,
+    ServiceResponse,
+    SupportsResponse,
+    callback,
+)
 from awesomeversion import AwesomeVersion, AwesomeVersionException
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
@@ -23,7 +30,7 @@ from homeassistant.helpers.network import get_url
 from homeassistant.helpers.service import async_extract_config_entry_ids
 from homeassistant.util import dt as dt_util
 
-from .adb import AdbError, KEYCODE_DPAD_CENTER, adb_ready, async_adb_key
+from .adb import ADB_KEYCODE_RE, AdbError, KEYCODE_DPAD_CENTER, adb_ready, async_adb_key
 from .api import PiPupError, PiPupUnsupportedError
 from .const import (
     ANIMATIONS,
@@ -41,6 +48,7 @@ from .const import (
     ATTR_ANIMATION,
     ATTR_STACK,
     ATTR_BUTTON_SIZE,
+    ATTR_POPUP_WIDTH,
     ATTR_BUTTON_BORDER_COLOR,
     ATTR_BUTTON_COLOR,
     ATTR_BUTTON_CORNER_RADIUS,
@@ -56,6 +64,8 @@ from .const import (
     ATTR_ICON_WIDTH,
     ATTR_IMAGE_URL,
     ATTR_BUTTONS_INLINE,
+    ATTR_BUTTONS_KEEP_OPEN,
+    ATTR_BUTTON_KEEP_OPEN,
     ATTR_MEDIA_FULL_BLEED,
     ATTR_BUFFER_MS,
     ATTR_SOFTWARE_DECODER,
@@ -75,6 +85,7 @@ from .const import (
     ATTR_POSTER_MODE,
     ATTR_POSTER_URL,
     ATTR_SHOW_PROGRESS,
+    ATTR_CLOCK,
     ATTR_TITLE,
     ATTR_TITLE_COLOR,
     ATTR_TITLE_SIZE,
@@ -110,9 +121,13 @@ from .const import (
     SERVICE_SEEK,
     GRID_MAX_TILES,
     KEYS,
+    KEY_ALIASES,
     SERVICE_LAUNCH_APP,
     SERVICE_SEND_KEY,
     BUTTON_TOKEN_TTL,
+    KEEP_OPEN_TOKEN_MARGIN,
+    KEEP_OPEN_TOKEN_MAX,
+    MAX_BUTTONS,
     CAMERA_MODE_MJPEG,
     CAMERA_MODE_SNAPSHOT,
     CAMERA_MODE_STREAM,
@@ -126,6 +141,7 @@ from .const import (
     CONF_DEFAULT_STACK,
     CONF_DEFAULT_VIDEO_DECODER,
     CONF_DEFAULT_BUTTON_SIZE,
+    CONF_DEFAULT_POPUP_WIDTH,
     CONF_DEFAULT_DISMISS_SCREENSAVER,
     CONF_DEFAULT_ICON_WIDTH,
     CONF_DEFAULT_SOUND,
@@ -220,7 +236,10 @@ SHOW_SCHEMA = vol.Schema(
         vol.Optional(ATTR_SOFTWARE_DECODER): cv.boolean,
         vol.Optional(ATTR_MEDIA_FULL_BLEED): cv.boolean,
         vol.Optional(ATTR_BUTTONS_INLINE): cv.boolean,
+        vol.Optional(ATTR_BUTTONS_KEEP_OPEN): cv.boolean,
         vol.Optional(ATTR_BUTTON_SIZE): vol.All(vol.Coerce(float), vol.Range(min=4, max=96)),
+        # 2.1.0b3 (PiPup #101): fixed popup width in px (app >= 1.1.0-beta.3); 0 = follow the content
+        vol.Optional(ATTR_POPUP_WIDTH): vol.All(vol.Coerce(int), vol.Range(min=0, max=3840)),
         vol.Optional(ATTR_BUTTON_COLOR): vol.Match(COLOR_REGEX),
         vol.Optional(ATTR_BUTTON_FOCUS_COLOR): vol.Match(COLOR_REGEX),
         vol.Optional(ATTR_BUTTON_TEXT_COLOR): vol.Match(COLOR_REGEX),
@@ -256,6 +275,15 @@ SHOW_SCHEMA = vol.Schema(
             vol.Coerce(int), vol.Range(min=1, max=1024)
         ),
         vol.Optional(ATTR_SHOW_PROGRESS): cv.boolean,
+        # app >= 1.1.0: {clock} in title/message. `running` is required on purpose: the
+        # sender must say whether the clock counts, so a stopped treadmill is never timed on.
+        vol.Optional(ATTR_CLOCK): vol.Schema(
+            {
+                vol.Required("seconds"): vol.All(vol.Coerce(int), vol.Range(min=0)),
+                vol.Required("running"): cv.boolean,
+                vol.Optional("max_ahead"): vol.All(vol.Coerce(int), vol.Range(min=0, max=60)),
+            }
+        ),
         vol.Optional(ATTR_BUTTONS): vol.All(
             cv.ensure_list,
             [
@@ -265,10 +293,11 @@ SHOW_SCHEMA = vol.Schema(
                             cv.string, vol.Match(r"^[a-zA-Z0-9_-]{1,32}$")
                         ),
                         vol.Required("label"): cv.string,
+                        vol.Optional(ATTR_BUTTON_KEEP_OPEN): cv.boolean,
                     }
                 )
             ],
-            vol.Length(min=1, max=3),
+            vol.Length(min=1, max=MAX_BUTTONS),
         ),
         vol.Optional(ATTR_CAMERA_ENTITY): cv.entity_id,
         vol.Optional(ATTR_CAMERA_MODE, default=CAMERA_MODE_MJPEG): vol.In(
@@ -326,8 +355,24 @@ SEEK_SCHEMA = vol.Schema(
     extra=vol.ALLOW_EXTRA,
 )
 
+def _key_name(value: Any) -> str:
+    """A pipup.send_key key: a listed name (or an alias of one), or a KEYCODE_* name.
+
+    2.1.0b1 (PiPup #95). A KEYCODE_ name may end up in `input keyevent` over ADB, so it
+    must be exactly capitals, digits and underscores; anything else is refused here.
+    """
+    name = cv.string(value).strip()
+    lower = name.lower()
+    if lower in KEYS or lower in KEY_ALIASES:
+        return lower
+    upper = name.upper()
+    if ADB_KEYCODE_RE.fullmatch(upper):
+        return upper
+    raise vol.Invalid(f"unknown key {name!r}: use a listed key or a KEYCODE_* name")
+
+
 SEND_KEY_SCHEMA = vol.Schema(
-    {vol.Required(ATTR_KEY): vol.In(KEYS)},
+    {vol.Required(ATTR_KEY): _key_name},
     extra=vol.ALLOW_EXTRA,
 )
 
@@ -460,6 +505,10 @@ def build_device_payload(
     # per-device default. "none" suppresses a default animation for one call.
     if (button_size := pick(ATTR_BUTTON_SIZE, CONF_DEFAULT_BUTTON_SIZE, None)):
         payload["buttonSize"] = button_size
+    # app >= 1.1.0-beta.3 (PiPup #101; older ones ignore it): a fixed width, text wraps.
+    # 0 for one call overrides a per-device default.
+    if (popup_width := pick(ATTR_POPUP_WIDTH, CONF_DEFAULT_POPUP_WIDTH, None)):
+        payload["width"] = int(popup_width)
     # app >= 0.28.0 (older ones ignore it): button style; each part is sent only when set
     for attr, key in (
         (ATTR_BUTTON_COLOR, "buttonColor"),
@@ -534,8 +583,17 @@ def build_device_payload(
         payload["urgency"] = urgency
     if data.get(ATTR_SHOW_PROGRESS):
         payload["showProgress"] = True
+    # app >= 1.1.0 (an older app ignores the field and shows "{clock}" as written): the app
+    # counts on between updates, at most max_ahead (default 6) s past `seconds`
+    if (clock := data.get(ATTR_CLOCK)) is not None:
+        payload["clock"] = {"seconds": clock["seconds"], "running": clock["running"]}
+        if (ahead := clock.get("max_ahead")) is not None:
+            payload["clock"]["maxAhead"] = ahead
     if buttons := data.get(ATTR_BUTTONS):
-        payload["buttons"] = buttons
+        payload["buttons"] = [_button_payload(b) for b in buttons]
+        # app >= 1.2.0 (PiPup #106; an older app ignores it and closes the popup on a press)
+        if data.get(ATTR_BUTTONS_KEEP_OPEN):
+            payload["buttonsKeepOpen"] = True
         if callback_url:
             payload["callback"] = callback_url
 
@@ -738,8 +796,9 @@ def _issue_button_token(
     popup_id: str | None,
     buttons: list[dict[str, Any]] | None = None,
     coordinator: Any = None,
+    keep_open: bool = False,
 ) -> str:
-    """Mint a single-use token for a button popup and remember it.
+    """Mint a token for a button popup and remember it.
 
     The token travels in the callback URL and must come back on the button
     press, so a device on the LAN cannot forge a pipup_button event by POSTing
@@ -749,6 +808,10 @@ def _issue_button_token(
     The token is bound to what was shown: the popup id, the buttons on it and the
     TV it went to. The event is built from that, not from the callback body, so a
     token holder cannot turn one popup's token into another popup's (or TV's) press.
+
+    2.2.0 (PiPup #106): a press of a keep-open button leaves the token valid, since the
+    popup stays on screen; any other press uses it up. Showing a popup again with the
+    same id on the same TV replaces it, so the earlier token of that popup ends here.
     """
     tokens: dict[str, dict[str, Any]] = hass.data.setdefault(DOMAIN, {}).setdefault(
         DATA_BUTTON_TOKENS, {}
@@ -764,11 +827,22 @@ def _issue_button_token(
         # the app's stable id and name, as the app itself puts them in the callback
         device_id = state.get("id") or entry.unique_id
         device_name = state.get("name")
+    if popup_id is not None:
+        for tok in [
+            t for t, meta in tokens.items()
+            if meta["popup_id"] == popup_id and meta["device_id"] == device_id
+        ]:
+            tokens.pop(tok, None)
     token = secrets.token_urlsafe(24)
     tokens[token] = {
         "popup_id": popup_id,
         "buttons": [
-            {"id": b.get("id"), "label": b.get("label")} for b in buttons or []
+            {
+                "id": b.get("id"),
+                "label": b.get("label"),
+                "keep_open": b.get(ATTR_BUTTON_KEEP_OPEN, keep_open),
+            }
+            for b in buttons or []
         ],
         "device_id": device_id,
         "device_name": device_name,
@@ -777,17 +851,62 @@ def _issue_button_token(
     return token
 
 
+def _button_payload(button: dict[str, Any]) -> dict[str, Any]:
+    """One button as the app reads it: id, label and (app >= 1.2.0) keepOpen."""
+    out = {"id": button["id"], "label": button["label"]}
+    if (keep := button.get(ATTR_BUTTON_KEEP_OPEN)) is not None:
+        out["keepOpen"] = keep
+    return out
+
+
+def _set_button_token_lifetime(hass: HomeAssistant, token: str, duration: Any) -> None:
+    """Let a keep-open popup's token live as long as the popup (PiPup #106).
+
+    A single-use token keeps BUTTON_TOKEN_TTL: one press, soon after the popup opened.
+    A keep-open popup takes presses for as long as it is shown: its `duration` plus a
+    margin, at least the TTL, and for an indefinite popup KEEP_OPEN_TOKEN_MAX. The
+    app's popup_removed push ends it earlier (async_revoke_button_tokens).
+    """
+    meta = hass.data.get(DOMAIN, {}).get(DATA_BUTTON_TOKENS, {}).get(token)
+    if meta is None or not any(b.get("keep_open") for b in meta["buttons"]):
+        return
+    try:
+        seconds = float(duration)
+    except (TypeError, ValueError):
+        seconds = 0
+    life = (
+        max(BUTTON_TOKEN_TTL, timedelta(seconds=seconds) + KEEP_OPEN_TOKEN_MARGIN)
+        if seconds > 0
+        else KEEP_OPEN_TOKEN_MAX
+    )
+    meta["expires"] = dt_util.utcnow() + min(life, KEEP_OPEN_TOKEN_MAX)
+
+
+@callback
+def async_revoke_button_tokens(hass: HomeAssistant, popup_id: str | None, device_id: str | None) -> None:
+    """Forget the tokens of a popup that the app reports gone (popup_removed push)."""
+    if popup_id is None:
+        return
+    tokens = hass.data.get(DOMAIN, {}).get(DATA_BUTTON_TOKENS, {})
+    for tok in [
+        t for t, meta in tokens.items()
+        if meta["popup_id"] == popup_id and meta["device_id"] == device_id
+    ]:
+        tokens.pop(tok, None)
+
+
 async def _handle_button_webhook(hass: HomeAssistant, webhook_id: str, request) -> None:
     """Fire a pipup_button event for a button press POSTed by the app.
 
-    The press is only honored when it carries a valid, unexpired, single-use
-    token that this integration handed out when it showed the popup.
+    The press is only honored when it carries a valid, unexpired token that this
+    integration handed out when it showed the popup. It is used up by the press,
+    unless the pressed button keeps the popup open (2.2.0, PiPup #106).
     """
     token = request.query.get("token")
     tokens: dict[str, dict[str, Any]] = hass.data.get(DOMAIN, {}).get(
         DATA_BUTTON_TOKENS, {}
     )
-    meta = tokens.pop(token, None) if token else None
+    meta = tokens.get(token) if token else None
     if meta is None or meta["expires"] < dt_util.utcnow():
         _LOGGER.warning(
             "Rejecting PiPup button callback with missing/invalid/expired token"
@@ -807,6 +926,8 @@ async def _handle_button_webhook(hass: HomeAssistant, webhook_id: str, request) 
     # label and TV come from what HA showed, never from the request body.
     button = data.get("button")
     issued = next((b for b in meta.get("buttons") or [] if b["id"] == button), None)
+    if issued is None or not issued.get("keep_open"):
+        tokens.pop(token, None)
     if issued is None:
         _LOGGER.warning(
             "Rejecting PiPup button callback: button %r was not on popup %r",
@@ -893,12 +1014,14 @@ async def async_setup_services(hass: HomeAssistant) -> None:
         async def _show_on(coordinator) -> str | None:
             """Show the popup on one TV; the error text, or None when it worked."""
             opts = dict(coordinator.config_entry.options)
-            # A fresh single-use token per device: the button press must return
-            # it in the callback URL for the pipup_button event to fire.
+            # A fresh token per device: the button press must return it in the
+            # callback URL for the pipup_button event to fire (single use, unless
+            # the button keeps the popup open).
             callback_url: str | None = None
             if want_buttons:
                 token = _issue_button_token(
-                    hass, data.get(ATTR_POPUP_ID), data.get(ATTR_BUTTONS), coordinator
+                    hass, data.get(ATTR_POPUP_ID), data.get(ATTR_BUTTONS), coordinator,
+                    keep_open=bool(data.get(ATTR_BUTTONS_KEEP_OPEN)),
                 )
                 callback_url = f"{base_url}/api/webhook/{WEBHOOK_ID}?token={token}"
             position = data.get(ATTR_POSITION) or opts.get(CONF_DEFAULT_POSITION, DEFAULT_POSITION)
@@ -909,6 +1032,8 @@ async def async_setup_services(hass: HomeAssistant) -> None:
                     f"PiPup app {required} or newer (this TV runs {app_version})"
                 )
             payload = build_device_payload(data, opts, stream_uri, web_uri, callback_url, poster_uri)
+            if callback_url:
+                _set_button_token_lifetime(hass, token, payload.get("duration"))
             if unsupported := unsupported_media(payload, app_version):
                 return (
                     f"{coordinator.config_entry.title}: "

@@ -46,6 +46,9 @@ show:
     buttons_inline:
       selector:
         boolean:
+    buttons_keep_open:
+      selector:
+        boolean:
     padding:
       selector:
         number:
@@ -87,6 +90,13 @@ show:
           min: 4
           max: 96
           unit_of_measurement: sp
+          mode: box
+    popup_width:
+      selector:
+        number:
+          min: 0
+          max: 3840
+          unit_of_measurement: px
           mode: box
     button_color:
       example: "#40FFFFFF"
@@ -210,6 +220,10 @@ show:
     show_progress:
       selector:
         boolean:
+    clock:
+      example: "{seconds: 3654, running: true}"
+      selector:
+        object:
     buttons:
       example: "[{id: unlock, label: Voordeur openen}]"
       selector:
@@ -396,6 +410,8 @@ send_key:
       selector:
         select:
           translation_key: key
+          # 2.1.0b1 (PiPup #95): any Android key name (KEYCODE_...) may be typed too
+          custom_value: true
           options:
             - play_pause
             - play
@@ -407,6 +423,25 @@ send_key:
             - fast_forward
             - home
             - back
+            - up
+            - down
+            - left
+            - right
+            - ok
+            - menu
+            - volume_up
+            - volume_down
+            - mute
+            - channel_up
+            - channel_down
+            - info
+            - guide
+            - settings
+            - power
+            - sleep
+            - wakeup
+            - close_dialogs
+            - screensaver
 
 click:
   target:

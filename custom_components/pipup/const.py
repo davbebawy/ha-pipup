@@ -23,7 +23,8 @@ CONF_PARENT_DEVICE: Final = "parent_device"
 # folder URL holding releases.json + the APKs (a LAN mirror), or "off". Sent to the
 # app too (app >= 0.24.0), so the TV's own check and this entity agree.
 CONF_UPDATE_SOURCE: Final = "update_source"
-DEFAULT_UPDATE_SOURCE: Final = "github:mhoogenbosch/PiPup"
+# fork: our app builds are signed with our own key, so an upstream APK cannot install over them
+DEFAULT_UPDATE_SOURCE: Final = "github:davbebawy/PiPup"
 UPDATE_SOURCE_OFF: Final = "off"
 # TV state push: what the app watches, a comma list of prop:<system property> and
 # system:|secure:|global:<settings key>. Empty = nothing. One sensor per entry.
@@ -40,14 +41,15 @@ INSTALL_METHODS: Final = [INSTALL_METHOD_APP, INSTALL_METHOD_AUTO, INSTALL_METHO
 DEFAULT_INSTALL_METHOD: Final = INSTALL_METHOD_APP
 CONF_ADB_PORT: Final = "adb_port"
 DEFAULT_ADB_PORT: Final = 5555
-# which key signs the ADB connection: our own, or the Android TV integration's
-CONF_ADB_KEY: Final = "adb_key"
 # Y10: re-apply the app-ops a reinstall resets (overlay, install, TCL auto-start,
 # accessibility) over ADB as soon as the app reports one missing. Off by default.
 CONF_ADB_REGRANT: Final = "adb_regrant"
-ADB_KEY_OWN: Final = "own"
-ADB_KEY_ANDROIDTV: Final = "androidtv"
-ADB_KEYS: Final = [ADB_KEY_OWN, ADB_KEY_ANDROIDTV]
+# 2.2.0: ADB always signs with PiPup's own key (.storage/pipup_adbkey). Until 2.1.x an
+# option could pick the Android TV integration's key instead; another integration's key
+# is not ours to read (HACS review). The migration to config entry 1.2 drops the option
+# and raises ISSUE_ADB_OWN_KEY for every TV that used it.
+LEGACY_CONF_ADB_KEY: Final = "adb_key"
+LEGACY_ADB_KEY_ANDROIDTV: Final = "androidtv"
 # Automatic updates (1.30.0): a new release is installed by itself inside a quiet
 # window, one TV at a time; a failure retries the next night.
 CONF_AUTO_UPDATE: Final = "auto_update"
@@ -67,8 +69,14 @@ CONF_BETA_UPDATES: Final = "beta_updates"
 # names only). screenshot = GET /screen.jpg; switching it on makes a token, which is sent
 # to the app over ADB and kept here, since the app answers only a request that carries it.
 CONF_FOREGROUND_APP: Final = "foreground_app"
+# 2.1.0b5 (PiPup #95): READ_TV_LISTINGS over ADB, for the Watch Next tile (app >= 1.1.0-beta.5)
+CONF_WATCH_NEXT: Final = "watch_next"
 CONF_SCREENSHOT: Final = "screenshot"
 CONF_SCREEN_TOKEN: Final = "screen_token"
+# 2.1.0b1 (PiPup #95): turn the TV off with KEYCODE_SLEEP over ADB, as the remote's power
+# button does, instead of the app's /power off (device admin lockNow). On a TCL lockNow is
+# a deep sleep that only the physical remote wakes from. Needs a tested ADB setup.
+CONF_SLEEP_OVER_ADB: Final = "sleep_over_adb"
 DEFAULT_QUIET_START: Final = "03:00:00"
 DEFAULT_QUIET_END: Final = "05:00:00"
 # a repair only after this many failed nights in a row (or at once when the user
@@ -94,6 +102,8 @@ CONF_DEFAULT_ICON_WIDTH: Final = "default_icon_width"
 CONF_DEFAULT_SOUND: Final = "default_sound"
 CONF_DEFAULT_DISMISS_SCREENSAVER: Final = "default_dismiss_screensaver"
 CONF_DEFAULT_BUTTON_SIZE: Final = "default_button_size"
+# 2.1.0b3 (PiPup #101): fixed popup width in px; 0 = the width follows the content
+CONF_DEFAULT_POPUP_WIDTH: Final = "default_popup_width"
 CONF_DEFAULT_ANIMATION: Final = "default_animation"
 CONF_DEFAULT_STACK: Final = "default_stack"
 # 1.32.0b4 (ha-pipup #60): the decoder for the video route (RTSP/HLS through the app's
@@ -150,7 +160,17 @@ ATTR_KEY: Final = "key"
 KEYS: Final = [
     "play_pause", "play", "pause", "stop", "next", "previous",
     "rewind", "fast_forward", "home", "back",
+    # 2.1.0b1 (PiPup #95): the remote's other buttons. The app presses D-pad/OK itself on
+    # Android 13+ and closes system dialogs up to Android 11; the rest goes over ADB
+    # (a TV with a tested ADB setup). Volume goes through the app's /volume.
+    "up", "down", "left", "right", "ok", "menu", "power", "sleep", "wakeup",
+    "volume_up", "volume_down", "mute", "channel_up", "channel_down", "info", "guide",
+    "settings", "close_dialogs",
+    # 2.1.0b3 (PiPup #95): start the screensaver, over ADB
+    "screensaver",
 ]
+# other names for a key in KEYS (what people call OK)
+KEY_ALIASES: Final = {"center": "ok", "select": "ok", "enter": "ok"}
 CONTROL_MIN_APP_VERSION: Final = "0.29.0"
 # app >= 0.32.0 (PiPup #83): read/seek the media session, press a view in an app
 ATTR_CLICK: Final = "click"
@@ -169,6 +189,7 @@ ATTR_SEEK_OFFSET: Final = "offset"
 CLICK_MAX_WAIT: Final = 30  # 15 before app 0.32.0-beta.2
 MEDIA_CLICK_MIN_APP_VERSION: Final = "0.32.0"
 FOREGROUND_SCREEN_MIN_APP_VERSION: Final = "0.33.0"
+WATCH_NEXT_MIN_APP_VERSION: Final = "1.1.0"
 ATTR_MEDIA_WIDTH: Final = "media_width"
 ATTR_MEDIA_HEIGHT: Final = "media_height"
 ATTR_MUTED: Final = "muted"
@@ -178,6 +199,8 @@ ATTR_TTS: Final = "tts"
 ATTR_TTS_LANGUAGE: Final = "tts_language"
 ATTR_BUTTONS: Final = "buttons"
 ATTR_SHOW_PROGRESS: Final = "show_progress"
+# app >= 1.1.0: a running time for {clock} in title/message, advanced on the TV between updates
+ATTR_CLOCK: Final = "clock"
 ATTR_URGENCY: Final = "urgency"
 # app >= 0.7.0: explicit border styling, each overriding its part of `urgency`
 ATTR_BORDER_COLOR: Final = "border_color"
@@ -207,6 +230,7 @@ ATTR_TRANSPARENT: Final = "transparent"
 ATTR_BRING_TO_FRONT: Final = "bring_to_front"
 ATTR_ALL: Final = "all"
 ATTR_BUTTON_SIZE: Final = "button_size"
+ATTR_POPUP_WIDTH: Final = "popup_width"
 ATTR_BUTTON_COLOR: Final = "button_color"
 ATTR_BUTTON_FOCUS_COLOR: Final = "button_focus_color"
 ATTR_BUTTON_TEXT_COLOR: Final = "button_text_color"
@@ -218,6 +242,11 @@ ATTR_LIVE_BADGE_POSITION: Final = "live_badge_position"
 LIVE_BADGE_POSITIONS: Final = ["top_left", "top_right", "bottom_left", "bottom_right"]
 ATTR_MEDIA_FULL_BLEED: Final = "media_full_bleed"
 ATTR_BUTTONS_INLINE: Final = "buttons_inline"
+# 2.2.0 (PiPup #106, app >= 1.2.0): a press leaves the popup open; a button's own keep_open wins
+ATTR_BUTTONS_KEEP_OPEN: Final = "buttons_keep_open"
+ATTR_BUTTON_KEEP_OPEN: Final = "keep_open"
+# 2.2.0 (PiPup #106): up to six buttons; the app puts more than three on several rows
+MAX_BUTTONS: Final = 6
 ATTR_ANIMATION: Final = "animation"
 # app >= 0.27.0: line up with other popups at the same position (#64)
 ATTR_STACK: Final = "stack"
@@ -237,10 +266,15 @@ EVENT_PUSH: Final = "pipup_event"
 # webhook that receives popup-button presses from the app; fires EVENT_BUTTON
 WEBHOOK_ID: Final = "pipup_buttons"
 EVENT_BUTTON: Final = "pipup_button"
-# hass.data key holding the single-use button-callback tokens
+# hass.data key holding the button-callback tokens (single use, unless a button keeps the popup open)
 DATA_BUTTON_TOKENS: Final = "button_tokens"
 # how long a button-callback token stays valid after the popup is shown
 BUTTON_TOKEN_TTL: Final = timedelta(minutes=15)
+# 2.2.0 (#106): a keep-open popup takes several presses for as long as it is shown; its token lives
+# for the popup's duration plus this margin (an indefinite one: KEEP_OPEN_TOKEN_MAX) and ends
+# earlier when the app reports the popup gone or a new popup with the same id replaces it
+KEEP_OPEN_TOKEN_MARGIN: Final = timedelta(minutes=1)
+KEEP_OPEN_TOKEN_MAX: Final = timedelta(hours=24)
 
 # screen on/off (app >= 0.7.0): /state publishes what the device can actually do
 POWER_STATE_ON: Final = "on"
@@ -253,6 +287,8 @@ POWER_SETTLE_DELAY: Final = 5
 
 # repair issue raised when the overlay app-op is missing (popups stay invisible)
 ISSUE_NO_OVERLAY: Final = "no_overlay_permission"
+# 2.2.0: a TV that trusted the Android TV integration's key has to allow PiPup's own once
+ISSUE_ADB_OWN_KEY: Final = "adb_own_key"
 # Same problem, different text: an issue may carry either a description (nothing to
 # press) or a fix flow, never both - and whether the TV can show the screen decides
 # which of the two the user gets.
