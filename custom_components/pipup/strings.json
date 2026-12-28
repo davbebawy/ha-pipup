@@ -676,6 +676,10 @@
         "fullscreen": {
           "name": "Full screen",
           "description": "Cover the whole screen, status and navigation bars included, with the popup centred (app 0.29.1 or newer). Matters on devices with system bars (tablets, intercom panels); on a TV it looks the same. For a frameless page give padding 0 and border width 0."
+        },
+        "touch": {
+          "name": "Takes touches",
+          "description": "For a device with a touch screen. On: the popup takes the touches inside it, for a page that is tapped. Off: they go to the app behind it. Empty: only a full-screen popup takes them. A popup with buttons always does. Needs an app that knows this field; an older one ignores it."
         }
       }
     },

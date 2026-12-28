@@ -72,7 +72,7 @@ ADB_WAKE_RETRY_DELAY = 2.0
 # popup, ~75 ms later it did. Refreshing inside that window shows the old state until
 # the next poll, so the post-call refresh waits this long first.
 POST_CALL_SETTLE_SECONDS = 0.5
-# Y10 regrant: one ADB attempt at a time per TV, at most one per this many seconds,
+# Grant self-heal: one ADB attempt at a time per TV, at most one per this many seconds,
 # so a grant the TV refuses does not turn into an ADB connection on every push
 REGRANT_MIN_INTERVAL = 600
 # the regrant connects to a TV that already trusts HA: never wait for a prompt long
@@ -81,17 +81,22 @@ REGRANT_AUTH_TIMEOUT = 5.0
 REGRANT_KEYS = ("overlay", "installPackages", "autoStart")
 
 
-def missing_grants(permissions: Any, accessibility_was_on: bool) -> list[str]:
-    """Grants the app reports missing that a regrant can set back (Y10).
+def missing_grants(
+    permissions: Any, accessibility_was_on: bool, heal_unfinished: bool = False
+) -> list[str]:
+    """Grants the app reports missing that a regrant can set back.
 
     Accessibility counts only when it was on before: it is opt-in, and a TV whose user
-    never enabled it must not get it from a heal.
+    never enabled it must not get it from a heal. And only together with another grant:
+    lost alone, someone switched it off on the TV, where a reinstall resets them all.
+    `heal_unfinished`: a heal that had to set it did not get that far, so alone counts.
     """
     if not isinstance(permissions, dict):
         return []
     missing = [key for key in REGRANT_KEYS if permissions.get(key) is False]
-    if accessibility_was_on and permissions.get("accessibility") is False:
-        missing.append("accessibility")
+    if permissions.get("accessibility") is False and accessibility_was_on:
+        if missing or heal_unfinished:
+            missing.append("accessibility")
     return missing
 
 
@@ -166,9 +171,13 @@ class PiPupCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         self._normal_interval = update_interval
         self._sw_version: str | None = None
-        # Y10: whether the app's accessibility service was seen on, and the last heal
+        # grant self-heal: whether the app's accessibility service was seen on, and the last heal
         self._accessibility_was_on = False
+        self._accessibility_unfinished = False
         self._regranting = False
+        # set by the update entity: an install over ADB sets the grants itself, and the
+        # app does not know about it (/state.update is only its own update)
+        self.adb_installing = False
         self._regrant_at = 0.0
         # the grants the last round tried to set; the same set is not tried again
         # (a TV that refuses, or no longer trusts HA, would get a prompt each time)
@@ -690,26 +699,39 @@ class PiPupCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return await self.client.power(POWER_STATE_OFF)
 
     def _check_grants(self, data: dict[str, Any]) -> None:
-        """Y10: a grant went missing (reinstall): set it back over ADB, if allowed."""
+        """A grant went missing (reinstall): set it back over ADB, if allowed."""
         permissions = data.get("permissions")
-        if isinstance(permissions, dict) and permissions.get("accessibility"):
-            self._accessibility_was_on = True
+        update = data.get("update") or {}
+        installing = self.adb_installing or update.get("installing") or update.get("phase")
+        missing = missing_grants(
+            permissions, self._accessibility_was_on, self._accessibility_unfinished
+        )
+        if isinstance(permissions, dict):
+            if permissions.get("accessibility"):
+                self._accessibility_was_on = True
+                self._accessibility_unfinished = False
+            elif permissions.get("accessibility") is False and not missing and not installing:
+                self._accessibility_was_on = False  # switched off by hand: leave it off
         if not self.config_entry.options.get(CONF_ADB_REGRANT):
             return
-        missing = missing_grants(permissions, self._accessibility_was_on)
         if not missing:
             self._regrant_tried = None  # all back: a later loss gets a new round
             return
         if self._regranting or missing == self._regrant_tried:
             return
-        update = data.get("update") or {}
-        if update.get("installing") or update.get("phase"):
-            return  # an install sets the grants itself when it is done
+        if installing:
+            # an install sets the grants itself when it is done; if it breaks off before
+            # the last one, accessibility off alone is still a loss
+            if "accessibility" in missing:
+                self._accessibility_unfinished = True
+            return
         if self._regrant_at and time.monotonic() - self._regrant_at < REGRANT_MIN_INTERVAL:
             return
         self._regranting = True
         self._regrant_at = time.monotonic()
         self._regrant_tried = missing
+        if "accessibility" in missing:
+            self._accessibility_unfinished = True  # until the app reports it on
         self.config_entry.async_create_background_task(
             self.hass, self._async_regrant(missing), f"pipup regrant {self.client.host}"
         )

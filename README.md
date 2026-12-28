@@ -573,6 +573,10 @@ navigation bars included, with the popup centred. On a TV that looks the same as
 with system bars (a tablet, an intercom panel) it is what lets a screen-sized page reach the edges.
 `grid_fullscreen` sets it for you.
 
+`touch` (an app that knows it) is for devices with a touch screen. Without buttons a popup lets touches through
+to the app behind it, unless it is full screen; `touch: true` makes a page in a corner popup tappable, and
+`touch: false` lets touches through a full-screen one. A popup with buttons always takes them.
+
 ```yaml
 - action: pipup.show
   target:
@@ -1208,7 +1212,7 @@ reported instead. The update entity's `install_method` attribute shows `app` or 
 Every reinstall of the app (by hand, `adb install`, or a build with the same key) resets its app-ops. With
 **Set lost permissions back over ADB** on (Advanced install, off by default), the integration does that
 round itself as soon as the app reports a permission missing: overlay, install, `android:auto_start` on
-TCL, and the accessibility service if it was on before. It uses the same ADB port and key as the install,
+TCL, and with those the accessibility service if it was on before (switched off by hand it stays off). It uses the same ADB port and key as the install,
 tests the connection when you turn it on, runs at most once per 10 minutes per TV, never during an
 app update (the install grants them itself), and never twice for the same missing grants: a TV that
 refuses (or no longer trusts Home Assistant) gets one attempt, not a prompt every 10 minutes. The result of the last round is in the diagnostics
@@ -1362,8 +1366,9 @@ Dutch. Features that need a matching app version are marked there.
 
 ## Running the tests
 
-Python 3.14 (3.13 resolves to an old Home Assistant and about 100 tests fail), with the camera and stream extras:
+Python 3.14 (3.13 resolves to an old Home Assistant and about 100 tests fail), with the camera and stream extras.
+`habluetooth` 10 breaks the test fixtures of pytest-homeassistant-custom-component 0.13.375, hence the pin:
 
 ```
-uv run --no-project --python 3.14 --with pytest-homeassistant-custom-component --with 'adb-shell[async]' --with aiofiles --with PyTurboJPEG --with av --with numpy -- python -m pytest -q
+uv run --no-project --python 3.14 --with pytest-homeassistant-custom-component --with 'habluetooth<10' --with 'adb-shell[async]' --with aiofiles --with PyTurboJPEG --with av --with numpy -- python -m pytest -q
 ```

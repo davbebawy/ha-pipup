@@ -102,6 +102,7 @@ from .const import (
     ATTR_GRID_FULLSCREEN,
     ATTR_GRID_LABELS,
     ATTR_FULLSCREEN,
+    ATTR_TOUCH,
     ATTR_KEY,
     ATTR_PACKAGE,
     ATTR_URI,
@@ -221,6 +222,7 @@ SHOW_SCHEMA = vol.Schema(
         vol.Optional(ATTR_GRID_FULLSCREEN): cv.boolean,
         vol.Optional(ATTR_GRID_LABELS): cv.boolean,
         vol.Optional(ATTR_FULLSCREEN): cv.boolean,
+        vol.Optional(ATTR_TOUCH): cv.boolean,
         vol.Optional(ATTR_POSTER_URL): cv.string,
         # app >= 0.32.0-beta.4 (PiPup #87): the poster keeps the media area's size
         vol.Optional(ATTR_POSTER_MODE): vol.All(cv.string, vol.Lower, vol.In(POSTER_MODES)),
@@ -497,6 +499,9 @@ def build_device_payload(
     # app >= 0.29.1 (older ones ignore it): a window over the whole display, bars included
     if data.get(ATTR_FULLSCREEN):
         payload["fullscreen"] = True
+    # whether the popup takes touches; unset = the app decides (older ones ignore it)
+    if (touch := data.get(ATTR_TOUCH)) is not None:
+        payload["touch"] = touch
     if title := data.get(ATTR_TITLE):
         payload["title"] = title
     if message := data.get(ATTR_MESSAGE):

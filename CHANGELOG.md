@@ -7,6 +7,15 @@ Every version below has a [GitHub release](https://github.com/mhoogenbosch/ha-pi
 full story in English and Dutch. Features marked *(app ≥ x.y.z)* need a matching version of the
 [PiPup app](https://github.com/mhoogenbosch/PiPup) on the TV.
 
+## [v2.2.0+david.2] - 2026-12-27 (davbebawy fork: touch)
+Fork build, not an upstream release.
+### Added
+- **`touch` on `pipup.show`** *(app 1.4.0-david.1)*: whether a popup without buttons takes the touches inside it
+  (a page that is tapped) or lets them through to the app behind it. Unset: only a full-screen popup takes them.
+### Fixed
+- The grant self-heal no longer starts beside an install over ADB, and leaves the accessibility service off
+  when only that was switched off on the TV.
+
 ## [v2.2.0+david.1] - 2026-12-27 (davbebawy fork: upstream 2.2.0 plus TV state push and grant self-heal)
 Fork build, not an upstream release.
 ### Fixed
