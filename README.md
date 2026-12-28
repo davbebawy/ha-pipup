@@ -7,7 +7,7 @@
 Control [PiPup](https://github.com/mhoogenbosch/PiPup) popups on Android TV / Fire TV devices
 from Home Assistant — including **showing a camera stream for as long as there is motion**.
 
-Requires the [PiPup fork APK](https://github.com/mhoogenbosch/PiPup/releases) on the TV
+Requires the [PiPup fork APK](https://github.com/davbebawy/PiPup/releases) on the TV
 (the original Play Store version lacks the `/state` endpoint and indefinite popups).
 
 **Since 2.0.0** (with app 1.0.0) PiPup covers almost everything the Android TV (ADB) integration offers:
@@ -212,7 +212,7 @@ once, to grant access (or for installs and waking where you switch that on); it 
   app reports it has no webhook).
 - `pipup.show` fields **`opacity`** (0..1, the whole popup) and **`transparent`** (`web_url` only:
   a page with `html, body { background: transparent }` floats over the TV picture) (app >= 0.24.0).
-- Option **App update source**: `github:owner/repo` (default `github:mhoogenbosch/PiPup`), a folder
+- Option **App update source**: `github:owner/repo` (default `github:davbebawy/PiPup`), a folder
   URL with `releases.json` and the APKs (a LAN mirror for TVs without internet), or `off`. The app on
   the TV gets the same setting, so its own twice-daily check agrees; `off` also drops the update entity.
 - Action **`pipup.fix_permission`** (app ≥ 0.8.0) — put a permission screen on the TV: the app's own
@@ -1258,7 +1258,7 @@ off by default; the integration does nothing beyond what `install.sh` does.
 
 #### Alternative: install.sh
 
-The `install.sh` shipped with each [app release](https://github.com/mhoogenbosch/PiPup/releases) does the
+The `install.sh` shipped with each [app release](https://github.com/davbebawy/PiPup/releases) does the
 whole thing — download the latest APK, `adb install -r`, re-grant the two app-ops that every reinstall
 resets, and start the service. Call it from Home Assistant with a `shell_command`:
 
@@ -1323,7 +1323,7 @@ keep these devices on a segment you control.
 ## Troubleshooting
 
 - **"unsupported_version" while adding** — the TV runs the original PiPup; sideload the
-  [fork APK](https://github.com/mhoogenbosch/PiPup/releases) first.
+  [fork APK](https://github.com/davbebawy/PiPup/releases) first.
 - **Connectivity sensor off / popup & screen "unknown"** — the TV is off/asleep (FireTV sticks cut
   their network entirely in standby) or the PiPup service is not running. App ≥ 0.12.0 restarts the
   service by itself on boot, including a silent boot after a power cut; on older apps, open the app

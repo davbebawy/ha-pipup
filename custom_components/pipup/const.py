@@ -25,6 +25,7 @@ CONF_PARENT_DEVICE: Final = "parent_device"
 CONF_UPDATE_SOURCE: Final = "update_source"
 # fork: our app builds are signed with our own key, so an upstream APK cannot install over them
 DEFAULT_UPDATE_SOURCE: Final = "github:davbebawy/PiPup"
+UPSTREAM_UPDATE_SOURCE: Final = "github:mhoogenbosch/PiPup"
 UPDATE_SOURCE_OFF: Final = "off"
 # TV state push: what the app watches, a comma list of prop:<system property> and
 # system:|secure:|global:<settings key>. Empty = nothing. One sensor per entry.

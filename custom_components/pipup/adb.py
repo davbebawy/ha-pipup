@@ -46,6 +46,7 @@ from homeassistant.helpers.storage import STORAGE_DIR
 from .const import (
     DOMAIN,
     CONF_ADB_PORT,
+    CONF_ADB_REGRANT,
     CONF_AUTO_UPDATE,
     CONF_CLICK_PACKAGES,
     CONF_FOREGROUND_APP,
@@ -236,7 +237,7 @@ def adb_ready(options: dict[str, Any], data: dict[str, Any]) -> bool:
     Only then may a service call open ADB by itself (pressing OK, waking the screen):
     a TV that does not know our key would show "Allow debugging?" to whoever is
     watching. Tested = the install uses ADB, or media access / the click list were
-    applied over ADB.
+    applied over ADB, or the grant self-heal is on (saving it tests ADB).
     """
     return (
         effective_method(options, data) == INSTALL_METHOD_ADB
@@ -245,6 +246,7 @@ def adb_ready(options: dict[str, Any], data: dict[str, Any]) -> bool:
         or bool(options.get(CONF_FOREGROUND_APP))
         or bool(options.get(CONF_WATCH_NEXT))
         or bool(options.get(CONF_SCREENSHOT))
+        or bool(options.get(CONF_ADB_REGRANT))
     )
 
 

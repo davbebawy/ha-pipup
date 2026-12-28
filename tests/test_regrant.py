@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.pipup.adb import PiPupAdb
+from custom_components.pipup.adb import PiPupAdb, adb_ready
 from custom_components.pipup.const import DOMAIN
 from custom_components.pipup.coordinator import missing_grants
 
@@ -192,3 +192,8 @@ async def test_turning_regrant_on_tests_adb(hass: HomeAssistant) -> None:
         assert not entry.options.get("adb_regrant")
     finally:
         patcher.stop()
+
+
+def test_regrant_counts_as_a_tested_adb_setup() -> None:
+    assert not adb_ready({"install_method": "app"}, {})
+    assert adb_ready({"install_method": "app", "adb_regrant": True}, {})
