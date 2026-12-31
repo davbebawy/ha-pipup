@@ -29,7 +29,7 @@
     },
     "error": {
       "cannot_connect": "Cannot connect to PiPup on this host/port",
-      "unsupported_version": "This device runs the original PiPup without /state support; install the fork APK first"
+      "unsupported_version": "Another PiPup app answers on this device: the original, or another version of it. Uninstall it on the TV and install the app from github.com/mhoogenbosch/PiPup first"
     },
     "abort": {
       "already_configured": "This PiPup device is already configured",
@@ -40,40 +40,57 @@
     "step": {
       "init": {
         "data": {
-          "scan_interval": "Polling interval (seconds; not used when the app pushes)",
-          "update_source": "App update source: github:owner/repo, a folder URL with releases.json (LAN mirror), or off",
-          "watch": "Watch on the TV (TV state push): prop:<property>, system:/secure:/global:<settings key>, comma separated; one sensor each",
+          "scan_interval": "Polling interval (seconds)",
+          "update_source": "App update source",
+          "watch": "Watch on the TV",
           "name_suffix": "Name suffix",
           "default_position": "Default position",
-          "default_duration": "Default duration (s, 0 = until dismissed)",
+          "default_duration": "Default duration (seconds)",
           "default_muted": "Mute audio by default",
-          "default_sound": "Default notification sound (\"default\" = built-in chime, or a URL; empty = none)",
-          "default_dismiss_screensaver": "End the screensaver before showing a popup (default)",
-          "default_button_size": "Default button text size (sp; 0 = classic look)",
-          "default_popup_width": "Default popup width (px; 0 = follows the content)",
+          "default_sound": "Default notification sound",
+          "default_dismiss_screensaver": "End the screensaver before a popup",
+          "default_button_size": "Default button text size (sp)",
+          "default_popup_width": "Default popup width (px)",
           "default_animation": "Default popup animation",
-          "default_stack": "Default stacking of popups at the same position",
-          "default_video_decoder": "Video decoder for video and camera streams (auto, hardware, software)",
+          "default_stack": "Default stacking of popups",
+          "default_video_decoder": "Video decoder for streams",
           "default_media_width": "Default media width (px)",
           "default_media_height": "Default media height (px)",
-          "default_title_size": "Default title size (0 = app default)",
-          "default_message_size": "Default message size (0 = app default)",
-          "default_title_color": "Default title color (#RRGGBB, empty = app default)",
-          "default_message_color": "Default message color (#RRGGBB, empty = app default)",
-          "default_background_color": "Default background color (#AARRGGBB, empty = app default)",
-          "default_border_color": "Default border color (empty = none)",
-          "default_border_width": "Default border width in px (empty = none)",
-          "default_corner_radius": "Default corner radius in px (empty = none)",
+          "default_title_size": "Default title size",
+          "default_message_size": "Default message size",
+          "default_title_color": "Default title color",
+          "default_message_color": "Default message color",
+          "default_background_color": "Default background color",
+          "default_border_color": "Default border color",
+          "default_border_width": "Default border width (px)",
+          "default_corner_radius": "Default corner radius (px)",
           "default_icon_position": "Default icon position (left/right)",
-          "default_icon_width": "Default icon width in px (empty/0 = app default)",
-          "overlay_pages": "Overlay pages, one per line: Name | URL",
+          "default_icon_width": "Default icon width (px)",
+          "overlay_pages": "Overlay pages",
           "parent_device": "Parent device (TV)"
         },
         "data_description": {
+          "watch": "Comma separated: prop:<property>, system:, secure: or global:<settings key>. One sensor each.",
+          "scan_interval": "How often Home Assistant asks the app for its state. Not used when the app pushes its state itself.",
+          "update_source": "`github:owner/repo`, a folder URL with a releases.json (a mirror on your own network), or `off`.",
           "name_suffix": "Appended to all entity names of this device (e.g. \"Veranda\" gives \"Popup Veranda\") so multiple TVs stay distinguishable in pickers.",
-          "overlay_pages": "Every overlay's Page select offers these, plus Custom URL. Example: Agenda | http://192.168.1.10:8123/local/agenda.html",
-          "parent_device": "The TV this PiPup app runs on; the PiPup device is shown under it. Empty: found automatically from the Android TV integrations (remote first, then ADB) on the same IP address.",
-          "default_video_decoder": "Auto lets the app decide (hardware; software on Android < 8 and on Amlogic). Software for a TV that freezes or stutters on video popups, e.g. while Live TV holds the hardware decoder. The Software decoder field of pipup.show overrides it per popup. App 0.17.2 or newer."
+          "default_duration": "0 = until dismissed.",
+          "default_sound": "`default` for the built-in chime, or a URL. Empty: no sound.",
+          "default_button_size": "0 = the classic look.",
+          "default_popup_width": "0 = follows the content.",
+          "default_stack": "What happens with popups at the same position.",
+          "default_video_decoder": "Auto lets the app decide (hardware; software on Android < 8 and on Amlogic). Software for a TV that freezes or stutters on video popups, e.g. while Live TV holds the hardware decoder. The Software decoder field of pipup.show overrides it per popup. App 0.17.2 or newer.",
+          "default_title_size": "0 = the app's own size.",
+          "default_message_size": "0 = the app's own size.",
+          "default_title_color": "#RRGGBB. Empty: the app's own color.",
+          "default_message_color": "#RRGGBB. Empty: the app's own color.",
+          "default_background_color": "#AARRGGBB. Empty: the app's own color.",
+          "default_border_color": "Empty: no border.",
+          "default_border_width": "Empty: no border.",
+          "default_corner_radius": "Empty: square corners.",
+          "default_icon_width": "Empty or 0 = the app's own width.",
+          "overlay_pages": "One per line: Name | URL. Every overlay's Page select offers these, plus Custom URL. Example: Agenda | http://192.168.1.10:8123/local/agenda.html",
+          "parent_device": "The TV this PiPup app runs on; the PiPup device is shown under it. Empty: found automatically from the Android TV integrations (remote first, then ADB) on the same IP address."
         },
         "sections": {
           "advanced_install": {
@@ -267,6 +284,9 @@
       },
       "overlay_bring_to_front": {
         "name": "Redraw on top"
+      },
+      "overlay_touch": {
+        "name": "Takes touches"
       },
       "auto_update": {
         "name": "Automatic updates"
@@ -679,7 +699,7 @@
         },
         "touch": {
           "name": "Takes touches",
-          "description": "For a device with a touch screen. On: the popup takes the touches inside it, for a page that is tapped. Off: they go to the app behind it. Empty: only a full-screen popup takes them. A popup with buttons always does. Needs an app that knows this field; an older one ignores it."
+          "description": "For tablets and panels. Off: touches go to the app behind the popup. Empty: the popup takes them (Android 8+). On Android 12+ a popup that lets them through is slightly see-through. A popup with buttons always takes touches. Needs app 1.6.0-beta.1 or newer; an older one ignores it."
         }
       }
     },
@@ -793,9 +813,21 @@
     }
   },
   "issues": {
+    "other_app": {
+      "title": "Another PiPup app runs on {name}",
+      "description": "The app that answers on {name} ({host}) is not the PiPup app this integration works with, but the original PiPup or another version of it. Popups and entities do not work with it.\n\nUninstall that app on the TV (Settings → Apps), then install the right one: see *Learn more*. Android does not install it over the other app, because the signature differs.\n\nThis message disappears by itself once the right app answers."
+    },
+    "other_app_variant": {
+      "title": "{name} runs another version of PiPup",
+      "description": "The PiPup app on {name} ({host}) comes from another maker. It answers in the same format, so part of this integration may work, but it is not tested with it and PiPup cannot update it. Updates are therefore not offered for this TV.\n\nFine with that? Then choose *Ignore*. To switch, uninstall that app on the TV (Settings → Apps) and install the right one: see *Learn more*.\n\nThis message disappears by itself once the right app answers."
+    },
+    "regrant_stopped": {
+      "title": "PiPup {name} keeps losing its permissions",
+      "description": "Home Assistant set lost permissions of PiPup on {name} back over ADB {times} times in a row, but within an hour they were gone again or still missing. Something on the TV takes them away or refuses them, so Home Assistant has stopped.\n\nKnown cause: on a TCL, switching to a Google TV kids profile several times in a short while. A cleaner or battery app on the TV may do it too.\n\nIt starts again once the permissions are back, or when you turn *Set lost permissions back over ADB* off and on in the options. This message then disappears by itself."
+    },
     "no_overlay_permission": {
       "title": "PiPup {name} misses the overlay permission",
-      "description": "PiPup on {name} ({host}) does not have the SYSTEM_ALERT_WINDOW app-op, so it accepts every popup but shows nothing on the TV. An app cannot grant this to itself and every reinstall resets it. Grant it over adb:\n\n`adb shell appops set nl.rogro82.pipup SYSTEM_ALERT_WINDOW allow`\n\nor re-run the installer script from the PiPup release. This message disappears by itself once the device reports the permission."
+      "description": "PiPup on {name} ({host}) does not have the SYSTEM_ALERT_WINDOW app-op, so it accepts every popup but shows nothing on the TV. An app cannot grant this to itself and every reinstall resets it. Grant it over adb:\n\n`adb shell appops set --user 0 nl.rogro82.pipup SYSTEM_ALERT_WINDOW allow`\n\nor re-run the installer script from the PiPup release. This message disappears by itself once the device reports the permission."
     },
     "no_overlay_permission_fixable": {
       "title": "PiPup {name} misses the overlay permission",
@@ -803,11 +835,11 @@
         "step": {
           "confirm": {
             "title": "Show the permission screen on the TV",
-            "description": "Press Submit and PiPup opens the overlay permission screen on {name}. Switch to the TV and turn the permission on with the remote — Home Assistant cannot do that part; it is a system screen.\\n\\nThe warning disappears by itself once the TV reports the permission."
+            "description": "Press Submit and PiPup opens the overlay permission screen on {name}. Switch to the TV and turn the permission on with the remote — Home Assistant cannot do that part; it is a system screen.\n\nThe warning disappears by itself once the TV reports the permission."
           }
         },
         "abort": {
-          "use_adb": "This TV has no screen for that permission (Fire TV, for instance, answers with a placeholder that does nothing). Grant it over adb instead:\\n\\n`adb shell appops set nl.rogro82.pipup SYSTEM_ALERT_WINDOW allow`",
+          "use_adb": "This TV has no screen for that permission (Fire TV, for instance, answers with a placeholder that does nothing). Grant it over adb instead:\n\n`adb shell appops set --user 0 nl.rogro82.pipup SYSTEM_ALERT_WINDOW allow`",
           "cannot_connect": "The TV did not answer. Try again when it is reachable.",
           "not_loaded": "This PiPup device is not loaded right now."
         }

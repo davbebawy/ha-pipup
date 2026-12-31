@@ -1,10 +1,11 @@
-"""Y10: grants a reinstall reset are set back over ADB when the option is on."""
+"""Grants a reinstall reset are set back over ADB when the option is on."""
 from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.pipup.adb import AdbError, PiPupAdb, adb_ready
@@ -85,10 +86,7 @@ async def test_lost_grants_set_back_once(hass: HomeAssistant) -> None:
             assert coordinator.last_regrant == {
                 "missing": ["overlay", "accessibility"], "result": "ok"
             }
-            # still missing (the TV refused): never the same round again, also later
-            await coordinator.async_refresh()
-            await hass.async_block_till_done()
-            coordinator._regrant_at -= 3600
+            # still missing: not again within the 10 minutes
             await coordinator.async_refresh()
             await hass.async_block_till_done()
             assert adb.regrant.await_count == 1
@@ -169,9 +167,9 @@ async def test_regrant_writes_accessibility_twice_when_it_does_not_stick(hass: H
         adb = PiPupAdb(hass, "192.168.1.14", {})
         await adb.connect(1)
     await adb.regrant(accessibility=True)
-    puts = [c for c in calls if c.startswith("settings put secure enabled_accessibility_services")]
-    assert puts == [f"settings put secure enabled_accessibility_services {ACCESS}"] * 2
-    assert "appops set nl.rogro82.pipup SYSTEM_ALERT_WINDOW allow" in calls
+    puts = [c for c in calls if c.startswith("settings put --user 0 secure enabled_accessibility_services")]
+    assert puts == [f"settings put --user 0 secure enabled_accessibility_services {ACCESS}"] * 2
+    assert "appops set --user 0 nl.rogro82.pipup SYSTEM_ALERT_WINDOW allow" in calls
 
     calls.clear()
     await adb.regrant(accessibility=False)
@@ -194,6 +192,21 @@ async def test_turning_regrant_on_tests_adb(hass: HomeAssistant) -> None:
         assert result["errors"] == {"advanced_install": "adb_cannot_connect"}
         test.assert_awaited_once()
         assert not entry.options.get("adb_regrant")
+    finally:
+        patcher.stop()
+
+
+async def test_beta_updates_still_need_the_adb_install(hass: HomeAssistant) -> None:
+    """The heal uses ADB, but does not make Install use it."""
+    entry, patcher = await _setup(hass, dict(STATE), {})
+    try:
+        result = await hass.config_entries.options.async_init(entry.entry_id)
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"],
+            {"advanced_install": {"install_method": "app", "adb_port": 5555,
+                                  "adb_regrant": True, "beta_updates": True}},
+        )
+        assert result["errors"] == {"advanced_install": "beta_needs_adb"}
     finally:
         patcher.stop()
 
@@ -251,7 +264,7 @@ async def _heals(hass: HomeAssistant, coordinator, tv: dict, permissions: dict) 
     await hass.async_block_till_done()
 
 
-async def test_unfinished_accessibility_is_tried_once_more(hass: HomeAssistant) -> None:
+async def test_unfinished_accessibility_is_tried_again(hass: HomeAssistant) -> None:
     """The app-ops came back, accessibility did not: that is no switch-off by hand."""
     tv = dict(STATE)
     entry, patcher = await _setup(hass, tv, {"adb_regrant": True})
@@ -266,6 +279,8 @@ async def test_unfinished_accessibility_is_tried_once_more(hass: HomeAssistant) 
             await _heals(hass, entry.runtime_data, tv, {**OK, "accessibility": False})
             assert adb.regrant.await_count == 2
             adb.regrant.assert_awaited_with(accessibility=True)
+            # back on, then off alone: switched off by hand
+            await _heals(hass, entry.runtime_data, tv, dict(OK))
             await _heals(hass, entry.runtime_data, tv, {**OK, "accessibility": False})
             assert adb.regrant.await_count == 2
     finally:
@@ -307,5 +322,168 @@ async def test_install_that_broke_off_leaves_accessibility_to_the_heal(hass: Hom
             coordinator.adb_installing = False
             await _heals(hass, coordinator, tv, {**OK, "accessibility": False})
             adb.regrant.assert_awaited_once_with(accessibility=True)
+    finally:
+        patcher.stop()
+
+
+async def test_a_temporary_failure_is_retried(hass: HomeAssistant) -> None:
+    """After the interval, not before; an unexpected error counts as one, and says so."""
+    tv = dict(STATE)
+    entry, patcher = await _setup(hass, tv, {"adb_regrant": True})
+    coordinator = entry.runtime_data
+    adb = _fake_adb()
+    lost = {**OK, "overlay": False}
+    try:
+        with (
+            patch("custom_components.pipup.coordinator.PiPupAdb", return_value=adb),
+            patch("custom_components.pipup.coordinator.POST_CALL_SETTLE_SECONDS", 0),
+        ):
+            for count, (error, result) in enumerate(
+                [
+                    (AdbError("cannot_connect"), "cannot_connect"),
+                    (AdbError("connection_lost"), "connection_lost"),
+                    (RuntimeError("boom"), "error"),
+                ],
+                start=1,
+            ):
+                adb.connect.side_effect = error
+                await _heals(hass, coordinator, tv, lost)
+                assert adb.connect.await_count == count
+                assert coordinator.last_regrant["result"] == result
+                await coordinator.async_refresh()  # within the 10 minutes
+                await hass.async_block_till_done()
+                assert adb.connect.await_count == count
+            adb.connect.side_effect = None
+            await _heals(hass, coordinator, tv, lost)
+            assert coordinator.last_regrant["result"] == "ok"
+    finally:
+        patcher.stop()
+
+
+async def test_not_authorized_is_not_retried(hass: HomeAssistant) -> None:
+    """Each try would put a prompt on the TV."""
+    tv = dict(STATE)
+    entry, patcher = await _setup(hass, tv, {"adb_regrant": True})
+    adb = _fake_adb()
+    adb.connect.side_effect = AdbError("not_authorized")
+    try:
+        with patch("custom_components.pipup.coordinator.PiPupAdb", return_value=adb):
+            both = {**OK, "overlay": False, "installPackages": False}
+            for permissions in (both, both, {**OK, "overlay": False}):
+                await _heals(hass, entry.runtime_data, tv, permissions)
+            assert adb.connect.await_count == 1
+            # the option off and on starts it over
+            for value in (False, True):
+                hass.config_entries.async_update_entry(
+                    entry, options={**entry.options, "adb_regrant": value}
+                )
+                await hass.async_block_till_done()
+            await _heals(hass, entry.runtime_data, tv, both)
+            assert adb.connect.await_count == 2
+    finally:
+        patcher.stop()
+
+
+async def test_stops_when_the_grants_keep_disappearing(hass: HomeAssistant) -> None:
+    """Three quick losses in a row: a repair and no more heals, until the grants are back."""
+    tv = dict(STATE)
+    entry, patcher = await _setup(hass, tv, {"adb_regrant": True})
+    coordinator = entry.runtime_data
+    adb = _fake_adb()
+    lost = {**OK, "overlay": False}
+    issues = ir.async_get(hass)
+    issue_id = f"regrant_stopped_{entry.entry_id}"
+    try:
+        with (
+            patch("custom_components.pipup.coordinator.PiPupAdb", return_value=adb),
+            patch("custom_components.pipup.coordinator.POST_CALL_SETTLE_SECONDS", 0),
+        ):
+            for count in (1, 2, 3):
+                await _heals(hass, coordinator, tv, lost)
+                assert adb.regrant.await_count == count
+                await _heals(hass, coordinator, tv, dict(OK))
+            assert issues.async_get_issue(DOMAIN, issue_id) is None
+            for permissions in (lost, {**lost, "installPackages": False}):
+                await _heals(hass, coordinator, tv, permissions)
+                assert adb.regrant.await_count == 3
+                assert issues.async_get_issue(DOMAIN, issue_id) is not None
+            # set back by hand: the repair goes and a later loss is healed again
+            await _heals(hass, coordinator, tv, dict(OK))
+            assert issues.async_get_issue(DOMAIN, issue_id) is None
+            await _heals(hass, coordinator, tv, lost)
+            assert adb.regrant.await_count == 4
+    finally:
+        patcher.stop()
+
+
+async def test_losses_hours_apart_are_always_healed(hass: HomeAssistant) -> None:
+    """A kids profile a few times a day (PiPup #126) is no reason to stop."""
+    tv = dict(STATE)
+    entry, patcher = await _setup(hass, tv, {"adb_regrant": True})
+    coordinator = entry.runtime_data
+    adb = _fake_adb()
+    try:
+        with (
+            patch("custom_components.pipup.coordinator.PiPupAdb", return_value=adb),
+            patch("custom_components.pipup.coordinator.POST_CALL_SETTLE_SECONDS", 0),
+        ):
+            for count in range(1, 7):
+                await _heals(hass, coordinator, tv, {**OK, "overlay": False})
+                assert adb.regrant.await_count == count
+                await _heals(hass, coordinator, tv, dict(OK))
+                coordinator._regrant_healed_at -= 3600
+    finally:
+        patcher.stop()
+
+
+async def test_a_grant_that_never_comes_back_stops_too(hass: HomeAssistant) -> None:
+    """ADB said ok, the app still reports it missing: three tries, then the repair."""
+    tv = dict(STATE)
+    entry, patcher = await _setup(hass, tv, {"adb_regrant": True})
+    adb = _fake_adb()
+    try:
+        with (
+            patch("custom_components.pipup.coordinator.PiPupAdb", return_value=adb),
+            patch("custom_components.pipup.coordinator.POST_CALL_SETTLE_SECONDS", 0),
+        ):
+            for _ in range(6):
+                await _heals(hass, entry.runtime_data, tv, {**OK, "overlay": False})
+        assert adb.regrant.await_count == 3
+        issue_id = f"regrant_stopped_{entry.entry_id}"
+        assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is not None
+        # turning the option off takes the repair away
+        hass.config_entries.async_update_entry(
+            entry, options={**entry.options, "adb_regrant": False}
+        )
+        await hass.async_block_till_done()
+        assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
+    finally:
+        patcher.stop()
+
+
+async def test_accessibility_lost_during_a_heal(hass: HomeAssistant) -> None:
+    """A push while the heal runs reports it off too: it gets a heal of its own."""
+    tv = dict(STATE)
+    entry, patcher = await _setup(hass, tv, {"adb_regrant": True})
+    coordinator = entry.runtime_data
+    adb = _fake_adb()
+
+    async def regrant(**_):
+        coordinator._check_grants(
+            {"permissions": {**OK, "overlay": False, "accessibility": False}}
+        )
+        tv["permissions"] = {**OK, "accessibility": False}
+
+    adb.regrant.side_effect = regrant
+    try:
+        with (
+            patch("custom_components.pipup.coordinator.PiPupAdb", return_value=adb),
+            patch("custom_components.pipup.coordinator.POST_CALL_SETTLE_SECONDS", 0),
+        ):
+            await _heals(hass, coordinator, tv, {**OK, "overlay": False})
+            adb.regrant.assert_awaited_once_with(accessibility=False)
+            adb.regrant.side_effect = None
+            await _heals(hass, coordinator, tv, {**OK, "accessibility": False})
+            adb.regrant.assert_awaited_with(accessibility=True)
     finally:
         patcher.stop()

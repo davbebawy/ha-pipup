@@ -7,6 +7,10 @@ Every version below has a [GitHub release](https://github.com/mhoogenbosch/ha-pi
 full story in English and Dutch. Features marked *(app ≥ x.y.z)* need a matching version of the
 [PiPup app](https://github.com/mhoogenbosch/PiPup) on the TV.
 
+## [v2.3.0b3+david.1] - 2026-12-31 (davbebawy fork: upstream 2.3.0b3 plus TV state push)
+Fork build, not an upstream release. `touch` and the lost-permissions option are now upstream's own versions; on top
+of them only TV state push and the fork's app update source are left.
+
 ## [v2.2.0+david.2] - 2026-12-27 (davbebawy fork: touch)
 Fork build, not an upstream release.
 ### Added
@@ -34,9 +38,58 @@ Fork build, not an upstream release.
   The accessibility write is read back and repeated once (the first one after an install may not stick).
 
 ## [Unreleased]
+
+## [v2.3.0b3] — 2026-12-31 (test release: options that read well on a phone)
+A **prerelease**, on top of 2.3.0b2 (below).
+### Fixed
+- The options of a TV read better on a phone: long labels ran through the text in the field. The labels are short
+  now, with the explanation below the field.
+
+## [v2.3.0b2] — 2026-12-31 (test release: lost permissions set back over ADB, popups that let touches through)
+A **prerelease**, on top of 2.3.0b1 (below). Both additions are by @davbebawy. Nothing changes until you use them.
+### Added
+- **`touch` on `pipup.show`** and a **Takes touches** switch on every overlay *(app ≥ 1.6.0-beta.1)*: `false` or
+  off lets touches through to the app behind the popup, for tablets and panels; on Android 12+ the popup is then
+  slightly see-through. Left as they are, nothing changes.
+- **Lost permissions set back over ADB**: option in Advanced install (off by default). When the app reports a lost
+  permission (overlay, install, TCL auto-start, or the accessibility service that was on), after a reinstall or a
+  switch to a Google TV kids profile (PiPup #126), it is set back over ADB, at most once per 10 minutes and never
+  during an app update. When they keep disappearing it stops and raises a repair. `last_regrant`
+  in diagnostics.
+### Fixed
+- The repair and error texts about permissions showed a literal `\n\n` instead of a line break (PiPup #126, @Nazze).
+- The accessibility write after an install over ADB is read back and repeated once: on a TCL the first one
+  may not stick.
+- Settings read and written over ADB, such as the accessibility services, are those of the main profile
+  (`--user 0`). Without it, `settings` uses the profile on screen, as `appops` does (PiPup #126).
+
+## [v2.3.0b1] — 2026-12-30 (test release: a repair for another PiPup app, permissions for the main profile)
+A **prerelease**. Works with every app version 2.2.0 worked with; app 1.5.1-beta.1 makes the check certain.
+### Added
+- **A repair when the TV runs another PiPup app**: the original or another version of it, which share the name and
+  the port. Before, a TV whose app was replaced only showed as not connected. A version that answers in our format
+  gets a milder repair that can be ignored. See [Another PiPup app on the TV](README.md#another-pipup-app-on-the-tv).
+### Changed
+- No app updates are offered for such another version: Android refuses ours over an app with another signature.
+- The error while adding a TV with another PiPup app now says so. It also comes for an app that answers "not found"
+  or something else than PiPup's state, which used to be "cannot connect" or an unknown error.
+### Fixed
+- **Permissions given over ADB could land in the wrong profile** (PiPup #126, found by @Nazze): overlay, install,
+  TCL auto-start and usage access are now set with `--user 0`. Without it, `appops` uses the profile on screen, for
+  instance a Google TV kids profile.
 ### Docs
 - README: a *Built on ha-pipup* list, starting with [Easy Alerts TV](https://github.com/Ltek/easy-alerts-tv)
   by @Ltek (#73).
+- README: how to follow the app in front without polling, and the events that were missing from the
+  `pipup_event` list, such as `foreground` and `media` (#75).
+- README: a new layout, with a quick start, contents, and tables for the options per TV, the entities, every
+  `pipup.show` field, the other actions and both events. *Advanced install* and *Automatic updates* moved from
+  *Known limitations* to *Configuration*. Old links keep working.
+- README: PiPup is in the Marketplace catalog now (HACS before Home Assistant 2026.11): search for it, no link needed.
+- README fixes: the TCL keep-alive example used `binary_sensor.…_reachable` (it is `…_connectivity`) and the
+  `install.sh` example `update.…_app` (it is `…_pipup_app`), so a copy of them never ran; the bedtime example did
+  nothing on a TV with media session access; `device_id` in `pipup_button` is the app's own id, not Home
+  Assistant's; removing a TV also removes its options and overlays.
 
 ## [v2.2.0] — 2026-12-12 (buttons that keep the popup open, up to six buttons, ADB with PiPup's own key; with app 1.2.0)
 The stable release of 2.2.0b1 and 2.2.0b2 (below). Goes with app 1.2.0, which ha-pipup offers as an update

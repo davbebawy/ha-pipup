@@ -29,7 +29,7 @@
     },
     "error": {
       "cannot_connect": "Kan geen verbinding maken met PiPup op deze host/poort",
-      "unsupported_version": "Dit apparaat draait de originele PiPup zonder /state-ondersteuning; installeer eerst de fork-APK"
+      "unsupported_version": "Op dit apparaat antwoordt een andere PiPup-app: de originele, of een andere versie daarvan. Verwijder die op de tv en installeer eerst de app van github.com/mhoogenbosch/PiPup"
     },
     "abort": {
       "already_configured": "Dit PiPup-apparaat is al geconfigureerd",
@@ -40,40 +40,57 @@
     "step": {
       "init": {
         "data": {
-          "scan_interval": "Polling-interval (seconden; niet gebruikt als de app pusht)",
-          "update_source": "Bron voor app-updates: github:eigenaar/repo, een map-URL met releases.json (LAN-mirror), of off",
-          "watch": "Volgen op de tv (tv-status-push): prop:<property>, system:/secure:/global:<settings-sleutel>, kommagescheiden; elk een sensor",
+          "scan_interval": "Polling-interval (seconden)",
+          "update_source": "Bron voor app-updates",
+          "watch": "Volgen op de tv",
           "name_suffix": "Naam-achtervoegsel",
           "default_position": "Standaardpositie",
-          "default_duration": "Standaardduur (s, 0 = tot sluiten)",
+          "default_duration": "Standaardduur (seconden)",
           "default_muted": "Audio standaard dempen",
-          "default_sound": "Standaard notificatiegeluid (\"default\" = ingebouwd belletje, of een URL; leeg = geen)",
-          "default_dismiss_screensaver": "Screensaver beëindigen vóór een popup (standaard)",
-          "default_button_size": "Standaard knop-tekstgrootte (sp; 0 = klassieke look)",
-          "default_popup_width": "Standaard popupbreedte (px; 0 = volgt de inhoud)",
+          "default_sound": "Standaard meldingsgeluid",
+          "default_dismiss_screensaver": "Screensaver beëindigen bij een popup",
+          "default_button_size": "Standaard tekstgrootte knoppen (sp)",
+          "default_popup_width": "Standaard popupbreedte (px)",
           "default_animation": "Standaard popup-animatie",
-          "default_stack": "Standaard stapelen van popups op dezelfde positie",
-          "default_video_decoder": "Videodecoder voor video- en camerastreams (auto, hardware, software)",
+          "default_stack": "Standaard stapelen van popups",
+          "default_video_decoder": "Videodecoder voor streams",
           "default_media_width": "Standaard mediabreedte (px)",
           "default_media_height": "Standaard mediahoogte (px)",
-          "default_title_size": "Standaard titelgrootte (0 = app-standaard)",
-          "default_message_size": "Standaard berichtgrootte (0 = app-standaard)",
-          "default_title_color": "Standaard titelkleur (#RRGGBB, leeg = app-standaard)",
-          "default_message_color": "Standaard berichtkleur (#RRGGBB, leeg = app-standaard)",
-          "default_background_color": "Standaard achtergrondkleur (#AARRGGBB, leeg = app-standaard)",
-          "default_border_color": "Standaard randkleur (leeg = geen)",
-          "default_border_width": "Standaard randdikte in px (leeg = geen)",
-          "default_corner_radius": "Standaard hoekafronding in px (leeg = geen)",
-          "default_icon_position": "Standaard icoon-positie (links/rechts)",
-          "default_icon_width": "Standaard icoon-breedte in px (leeg/0 = app-standaard)",
-          "overlay_pages": "Overlay-pagina's, één per regel: Naam | URL",
+          "default_title_size": "Standaard titelgrootte",
+          "default_message_size": "Standaard berichtgrootte",
+          "default_title_color": "Standaard titelkleur",
+          "default_message_color": "Standaard berichtkleur",
+          "default_background_color": "Standaard achtergrondkleur",
+          "default_border_color": "Standaard randkleur",
+          "default_border_width": "Standaard randdikte (px)",
+          "default_corner_radius": "Standaard hoekafronding (px)",
+          "default_icon_position": "Standaard icoonpositie",
+          "default_icon_width": "Standaard icoonbreedte (px)",
+          "overlay_pages": "Overlay-pagina's",
           "parent_device": "Ouder-apparaat (tv)"
         },
         "data_description": {
+          "watch": "Kommagescheiden: prop:<property>, system:, secure: of global:<settings-sleutel>. Elk een sensor.",
+          "scan_interval": "Hoe vaak Home Assistant de stand bij de app opvraagt. Niet gebruikt als de app zijn stand zelf doorgeeft.",
+          "update_source": "`github:eigenaar/repo`, een map-URL met een releases.json (een mirror in je eigen netwerk), of `off`.",
           "name_suffix": "Wordt achter alle entiteitsnamen van dit apparaat gezet (bv. \"Veranda\" geeft \"Popup Veranda\") zodat meerdere TV's te onderscheiden zijn in keuzelijsten.",
-          "overlay_pages": "De Pagina-keuzelijst van elke overlay biedt deze aan, plus Eigen URL. Voorbeeld: Agenda | http://192.168.1.10:8123/local/agenda.html",
-          "parent_device": "De tv waarop deze PiPup-app draait; het PiPup-apparaat staat daaronder. Leeg: automatisch gevonden via de Android TV-integraties (eerst remote, dan ADB) op hetzelfde IP-adres.",
-          "default_video_decoder": "Auto laat de app kiezen (hardware; software op Android < 8 en op Amlogic). Software voor een tv die vastloopt of hapert bij videopopups, bv. terwijl Live TV de hardwaredecoder bezet houdt. Het veld Softwaredecoder van pipup.show wint per popup. App 0.17.2 of nieuwer."
+          "default_duration": "0 = tot sluiten.",
+          "default_sound": "`default` voor het ingebouwde belletje, of een URL. Leeg: geen geluid.",
+          "default_button_size": "0 = de klassieke look.",
+          "default_popup_width": "0 = volgt de inhoud.",
+          "default_stack": "Wat er gebeurt met popups op dezelfde positie.",
+          "default_video_decoder": "Auto laat de app kiezen (hardware; software op Android < 8 en op Amlogic). Software voor een tv die vastloopt of hapert bij videopopups, bv. terwijl Live TV de hardwaredecoder bezet houdt. Het veld Softwaredecoder van pipup.show wint per popup. App 0.17.2 of nieuwer.",
+          "default_title_size": "0 = de grootte van de app zelf.",
+          "default_message_size": "0 = de grootte van de app zelf.",
+          "default_title_color": "#RRGGBB. Leeg: de kleur van de app zelf.",
+          "default_message_color": "#RRGGBB. Leeg: de kleur van de app zelf.",
+          "default_background_color": "#AARRGGBB. Leeg: de kleur van de app zelf.",
+          "default_border_color": "Leeg: geen rand.",
+          "default_border_width": "Leeg: geen rand.",
+          "default_corner_radius": "Leeg: rechte hoeken.",
+          "default_icon_width": "Leeg of 0 = de breedte van de app zelf.",
+          "overlay_pages": "Eén per regel: Naam | URL. De Pagina-keuzelijst van elke overlay biedt deze aan, plus Eigen URL. Voorbeeld: Agenda | http://192.168.1.10:8123/local/agenda.html",
+          "parent_device": "De tv waarop deze PiPup-app draait; het PiPup-apparaat staat daaronder. Leeg: automatisch gevonden via de Android TV-integraties (eerst remote, dan ADB) op hetzelfde IP-adres."
         },
         "sections": {
           "advanced_install": {
@@ -258,6 +275,9 @@
       },
       "overlay_bring_to_front": {
         "name": "Bovenop hertekenen"
+      },
+      "overlay_touch": {
+        "name": "Neemt aanrakingen aan"
       },
       "overlay_muted": {
         "name": "Gedempt"
@@ -679,7 +699,7 @@
         },
         "touch": {
           "name": "Neemt aanrakingen aan",
-          "description": "Voor een apparaat met een aanraakscherm. Aan: de popup neemt aanrakingen erbinnen aan, voor een pagina waarop je tikt. Uit: ze gaan naar de app erachter. Leeg: alleen een schermvullende popup neemt ze aan. Een popup met knoppen doet dat altijd. Vereist een app die dit veld kent; een oudere negeert het."
+          "description": "Voor tablets en panelen. Uit: aanrakingen gaan naar de app achter de popup. Leeg: de popup neemt ze aan (Android 8+). Op Android 12+ is een popup die ze doorlaat licht doorschijnend. Een popup met knoppen neemt aanrakingen altijd aan. Vereist app 1.6.0-beta.1 of nieuwer; een oudere negeert het."
         }
       }
     },
@@ -793,9 +813,21 @@
     }
   },
   "issues": {
+    "other_app": {
+      "title": "Op {name} draait een andere PiPup-app",
+      "description": "De app die op {name} ({host}) antwoordt, is niet de PiPup-app waar deze integratie mee werkt, maar de originele PiPup of een andere versie daarvan. Popups en entiteiten werken daar niet mee.\n\nVerwijder die app op de tv (Instellingen → Apps) en installeer daarna de juiste: zie *Meer informatie*. Android installeert hem niet over de andere app heen, omdat de handtekening verschilt.\n\nDeze melding verdwijnt vanzelf zodra de juiste app antwoordt."
+    },
+    "other_app_variant": {
+      "title": "Op {name} draait een andere versie van PiPup",
+      "description": "De PiPup-app op {name} ({host}) komt van een andere maker. Hij antwoordt in hetzelfde formaat, dus een deel van deze integratie werkt misschien, maar het is er niet mee getest en PiPup kan hem niet bijwerken. Daarom worden er voor deze tv geen updates aangeboden.\n\nVind je dat prima? Kies dan *Negeren*. Overstappen kan ook: verwijder die app op de tv (Instellingen → Apps) en installeer de juiste: zie *Meer informatie*.\n\nDeze melding verdwijnt vanzelf zodra de juiste app antwoordt."
+    },
+    "regrant_stopped": {
+      "title": "PiPup {name} raakt steeds zijn rechten kwijt",
+      "description": "Home Assistant heeft verdwenen rechten van PiPup op {name} {times} keer achter elkaar via ADB teruggezet, maar binnen een uur waren ze weer weg of nog steeds niet terug. Iets op de tv haalt ze weg of weigert ze, dus Home Assistant is ermee gestopt.\n\nBekende oorzaak: op een TCL een paar keer kort na elkaar wisselen naar een kinderprofiel van Google TV. Een opschoon- of batterij-app op de tv kan het ook doen.\n\nHet begint opnieuw zodra de rechten terug zijn, of als je het terugzetten van rechten via ADB in de opties uit en weer aan zet. Deze melding verdwijnt dan vanzelf."
+    },
     "no_overlay_permission": {
       "title": "PiPup {name} mist de overlay-permissie",
-      "description": "PiPup op {name} ({host}) heeft de app-op SYSTEM_ALERT_WINDOW niet, en neemt daardoor elke popup aan zonder iets op de tv te tonen. Een app kan dit recht zichzelf niet geven en elke herinstallatie zet het terug. Ken het toe via adb:\n\n`adb shell appops set nl.rogro82.pipup SYSTEM_ALERT_WINDOW allow`\n\nof draai het installatiescript uit de PiPup-release opnieuw. Deze melding verdwijnt zelf zodra het toestel de permissie meldt."
+      "description": "PiPup op {name} ({host}) heeft de app-op SYSTEM_ALERT_WINDOW niet, en neemt daardoor elke popup aan zonder iets op de tv te tonen. Een app kan dit recht zichzelf niet geven en elke herinstallatie zet het terug. Ken het toe via adb:\n\n`adb shell appops set --user 0 nl.rogro82.pipup SYSTEM_ALERT_WINDOW allow`\n\nof draai het installatiescript uit de PiPup-release opnieuw. Deze melding verdwijnt zelf zodra het toestel de permissie meldt."
     },
     "no_overlay_permission_fixable": {
       "title": "PiPup {name} mist de overlay-permissie",
@@ -803,11 +835,11 @@
         "step": {
           "confirm": {
             "title": "Permissiescherm op de tv tonen",
-            "description": "Druk op Verzenden en PiPup opent het overlay-permissiescherm op {name}. Pak daarna de afstandsbediening en zet de permissie aan — dat deel kan Home Assistant niet doen, het is een systeemscherm.\\n\\nDe melding verdwijnt vanzelf zodra de tv de permissie meldt."
+            "description": "Druk op Verzenden en PiPup opent het overlay-permissiescherm op {name}. Pak daarna de afstandsbediening en zet de permissie aan — dat deel kan Home Assistant niet doen, het is een systeemscherm.\n\nDe melding verdwijnt vanzelf zodra de tv de permissie meldt."
           }
         },
         "abort": {
-          "use_adb": "Deze tv heeft geen scherm voor die permissie (Fire TV antwoordt bijvoorbeeld met een lege placeholder). Ken 'm toe via adb:\\n\\n`adb shell appops set nl.rogro82.pipup SYSTEM_ALERT_WINDOW allow`",
+          "use_adb": "Deze tv heeft geen scherm voor die permissie (Fire TV antwoordt bijvoorbeeld met een lege placeholder). Ken 'm toe via adb:\n\n`adb shell appops set --user 0 nl.rogro82.pipup SYSTEM_ALERT_WINDOW allow`",
           "cannot_connect": "De tv antwoordde niet. Probeer het opnieuw als hij bereikbaar is.",
           "not_loaded": "Dit PiPup-apparaat is nu niet geladen."
         }
