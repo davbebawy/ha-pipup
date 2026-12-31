@@ -7,6 +7,10 @@ Every version below has a [GitHub release](https://github.com/mhoogenbosch/ha-pi
 full story in English and Dutch. Features marked *(app ≥ x.y.z)* need a matching version of the
 [PiPup app](https://github.com/mhoogenbosch/PiPup) on the TV.
 
+## [v2.3.0b3+david.2] - 2026-12-31 (davbebawy fork: upstream main plus the adb-set watch list)
+Fork build, not an upstream release: the code of the pull request, plus the fork's app update source. The older
+`watch` option is gone; fill in "Watched TV values" instead.
+
 ## [Unreleased]
 ### Added
 - **TV values as sensors** (PiPup #119): an option in Advanced install with system properties and settings keys of

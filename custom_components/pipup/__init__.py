@@ -34,6 +34,7 @@ from .const import (  # noqa: F401
     ISSUE_REGRANT_STOPPED,
     LEGACY_ADB_KEY_ANDROIDTV,
     LEGACY_CONF_ADB_KEY,
+    UPSTREAM_UPDATE_SOURCE,
 )
 from .coordinator import PiPupCoordinator, popup_ids, regrant_options, watch_keys
 from .overlay import OverlayManager, overlay_store, overlay_subentries
@@ -82,6 +83,10 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if entry.minor_version < 2:
         options = dict(entry.options)
         used_androidtv = options.pop(LEGACY_CONF_ADB_KEY, None) == LEGACY_ADB_KEY_ANDROIDTV
+        # fork: every options save stored the default source; upstream's builds have another
+        # signing key and cannot install over ours, so follow the new default
+        if options.get(CONF_UPDATE_SOURCE) == UPSTREAM_UPDATE_SOURCE:
+            options[CONF_UPDATE_SOURCE] = DEFAULT_UPDATE_SOURCE
         hass.config_entries.async_update_entry(entry, options=options, minor_version=2)
         if used_androidtv:
             async_create_own_key_issue(hass, entry)

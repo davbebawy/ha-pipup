@@ -19,7 +19,9 @@ CONF_PARENT_DEVICE: Final = "parent_device"
 # folder URL holding releases.json + the APKs (a LAN mirror), or "off". Sent to the
 # app too (app >= 0.24.0), so the TV's own check and this entity agree.
 CONF_UPDATE_SOURCE: Final = "update_source"
-DEFAULT_UPDATE_SOURCE: Final = "github:mhoogenbosch/PiPup"
+# fork: our app builds are signed with our own key, so an upstream APK cannot install over them
+DEFAULT_UPDATE_SOURCE: Final = "github:davbebawy/PiPup"
+UPSTREAM_UPDATE_SOURCE: Final = "github:mhoogenbosch/PiPup"
 UPDATE_SOURCE_OFF: Final = "off"
 # Advanced install (options section): how the app is updated. App (default) = the
 # app's own self-update, as before 1.29. Auto = that where it is silent (Android 12+),
