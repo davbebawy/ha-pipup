@@ -47,6 +47,7 @@ from .const import (
     CONF_BETA_UPDATES,
     CONF_CLICK_PACKAGES,
     CONF_FOREGROUND_APP,
+    CONF_WATCH_KEYS,
     CONF_WATCH_NEXT,
     CONF_INSTALL_METHOD,
     CONF_MEDIA_ACCESS,
@@ -96,7 +97,6 @@ from .const import (
     CONF_PARENT_DEVICE,
     CONF_SCAN_INTERVAL,
     CONF_UPDATE_SOURCE,
-    CONF_WATCH,
     DEFAULT_ICON_POSITION,
     DEFAULT_UPDATE_SOURCE,
     DEFAULT_PORT,
@@ -367,6 +367,7 @@ _GRANT_DEFAULTS = {
     CONF_FOREGROUND_APP: False,
     CONF_WATCH_NEXT: False,
     CONF_SCREENSHOT: False,
+    CONF_WATCH_KEYS: "",
 }
 
 _UPDATE_SOURCE_RE = re.compile(
@@ -394,27 +395,29 @@ def parse_click_packages(value: str) -> tuple[list[str], list[str]]:
             valid.append(part)
     return valid, invalid
 
-# the app's watch list syntax (PiPup Watch.parse): at most 32 entries
-_WATCH_ENTRY_RE = re.compile(r"^(prop|system|secure|global):[A-Za-z0-9._-]{1,128}$")
+
+# the app's own rules for its watch list (Watch.parse): kind:name, at most 32
+_WATCH_RE = re.compile(r"^(prop|system|secure|global):[A-Za-z0-9._-]{1,128}$")
 WATCH_MAX = 32
 
 
-def parse_watch(value: str | None) -> list[str]:
-    """The watch option as a list of entries; raises ValueError on a bad one."""
-    entries: list[str] = []
-    for raw in (value or "").split(","):
-        entry = raw.strip()
-        if not entry:
+def parse_watch_keys(value: str) -> tuple[list[str], list[str]]:
+    """The TV values to follow as entered: (valid entries in order, invalid ones).
+
+    Separated like the click list. An entry over the app's maximum counts as invalid.
+    """
+    valid: list[str] = []
+    invalid: list[str] = []
+    for part in re.split(r"[\s,]+", value or ""):
+        kind, colon, name = part.partition(":")
+        entry = f"{kind.lower()}{colon}{name}"
+        if not entry or entry in valid:
             continue
-        prefix, _, name = entry.partition(":")
-        entry = f"{prefix.lower()}:{name}"
-        if not _WATCH_ENTRY_RE.match(entry):
-            raise ValueError(entry)
-        if entry not in entries:
-            entries.append(entry)
-    if len(entries) > WATCH_MAX:
-        raise ValueError("too many")
-    return entries
+        if not _WATCH_RE.match(entry) or len(valid) == WATCH_MAX:
+            invalid.append(part)
+        else:
+            valid.append(entry)
+    return valid, invalid
 
 
 class PiPupOptionsFlow(OptionsFlow):
@@ -478,6 +481,9 @@ class PiPupOptionsFlow(OptionsFlow):
         if options.get(CONF_WATCH_NEXT) and not stored.get(CONF_WATCH_NEXT):
             if _needs_newer_app(WATCH_NEXT_MIN_APP_VERSION, version):
                 return "watch_next_needs_app"
+        new_list = options.get(CONF_WATCH_KEYS, "") != stored.get(CONF_WATCH_KEYS, "")
+        if new_list and options[CONF_WATCH_KEYS] and "watch" not in self._device_data():
+            return "watch_keys_needs_app"
         if _needs_newer_app(MEDIA_CLICK_MIN_APP_VERSION, version):
             return "media_click_needs_app"
         return None
@@ -515,6 +521,12 @@ class PiPupOptionsFlow(OptionsFlow):
                 watch_next = options.get(CONF_WATCH_NEXT, False)
                 if watch_next != stored.get(CONF_WATCH_NEXT, False):
                     await adb.set_watch_next(watch_next)
+                watch_keys = options.get(CONF_WATCH_KEYS, "")
+                # an app without it has nothing to clear
+                if watch_keys != stored.get(CONF_WATCH_KEYS, "") and (
+                    watch_keys or "watch" in self._device_data()
+                ):
+                    await adb.set_watch_keys(parse_watch_keys(watch_keys)[0])
                 if screen != bool(stored.get(CONF_SCREENSHOT, False)):
                     await adb.set_screen_token(
                         options.get(CONF_SCREEN_TOKEN, "") if screen else "",
@@ -562,12 +574,6 @@ class PiPupOptionsFlow(OptionsFlow):
             errors[CONF_UPDATE_SOURCE] = "invalid_update_source"
             user_input = None
         if user_input is not None:
-            try:
-                parse_watch(user_input.get(CONF_WATCH))
-            except ValueError:
-                errors[CONF_WATCH] = "invalid_watch"
-                user_input = None
-        if user_input is not None:
             # merge into the existing options: keys not in this form
             # (applied-suffix marker) must survive
             options = dict(self.config_entry.options)
@@ -575,7 +581,6 @@ class PiPupOptionsFlow(OptionsFlow):
             options[CONF_UPDATE_SOURCE] = (
                 user_input.get(CONF_UPDATE_SOURCE) or DEFAULT_UPDATE_SOURCE
             ).strip()
-            options[CONF_WATCH] = ",".join(parse_watch(user_input.get(CONF_WATCH)))
             if parent := user_input.get(CONF_PARENT_DEVICE):
                 options[CONF_PARENT_DEVICE] = parent
             else:
@@ -670,6 +675,12 @@ class PiPupOptionsFlow(OptionsFlow):
             options[CONF_FOREGROUND_APP] = bool(advanced.get(CONF_FOREGROUND_APP, False))
             options[CONF_WATCH_NEXT] = bool(advanced.get(CONF_WATCH_NEXT, False))
             options[CONF_SCREENSHOT] = bool(advanced.get(CONF_SCREENSHOT, False))
+            # TV state push (PiPup #119)
+            watch_keys, invalid_keys = parse_watch_keys(advanced.get(CONF_WATCH_KEYS) or "")
+            # a wrong entry stays in the form as typed, to correct it
+            options[CONF_WATCH_KEYS] = (
+                advanced[CONF_WATCH_KEYS] if invalid_keys else ",".join(watch_keys)
+            )
             # 2.1.0b1 (PiPup #95): turn off with KEYCODE_SLEEP over ADB
             options[CONF_SLEEP_OVER_ADB] = bool(advanced.get(CONF_SLEEP_OVER_ADB, False))
             if not options[CONF_SCREENSHOT]:
@@ -688,6 +699,8 @@ class PiPupOptionsFlow(OptionsFlow):
             # the bottom ("the settings do not stick", PiPup #91).
             if invalid:
                 errors[CONF_ADVANCED_INSTALL] = "invalid_click_packages"
+            elif invalid_keys:
+                errors[CONF_ADVANCED_INSTALL] = "invalid_watch_keys"
             elif self._auto_update_needs_adb(options):
                 # the update would wait for a press on the remote, at night
                 errors[CONF_ADVANCED_INSTALL] = "auto_update_needs_adb"
@@ -736,10 +749,6 @@ class PiPupOptionsFlow(OptionsFlow):
                     vol.Optional(
                         CONF_UPDATE_SOURCE,
                         default=opts.get(CONF_UPDATE_SOURCE, DEFAULT_UPDATE_SOURCE),
-                    ): str,
-                    vol.Optional(
-                        CONF_WATCH,
-                        description={"suggested_value": opts.get(CONF_WATCH, "")},
                     ): str,
                     vol.Optional(
                         CONF_NAME_SUFFIX,
@@ -935,6 +944,12 @@ class PiPupOptionsFlow(OptionsFlow):
                                     CONF_SCREENSHOT,
                                     default=opts.get(CONF_SCREENSHOT, False),
                                 ): bool,
+                                vol.Optional(
+                                    CONF_WATCH_KEYS,
+                                    description={
+                                        "suggested_value": opts.get(CONF_WATCH_KEYS, "")
+                                    },
+                                ): str,
                                 vol.Required(
                                     CONF_SLEEP_OVER_ADB,
                                     default=opts.get(CONF_SLEEP_OVER_ADB, False),

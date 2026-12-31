@@ -10,11 +10,11 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.const import EntityCategory, UnitOfTime
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import CONF_WATCH
-from .coordinator import PiPupCoordinator, popup_ids
+from .coordinator import PiPupCoordinator, popup_ids, watch_keys
 from .entity import PiPupEntity
 from .overlay_entities import async_add_sensors as async_add_overlay_sensors
 
@@ -37,15 +37,22 @@ async def async_setup_entry(
         entities.append(PiPupUptimeSensor(coordinator, entry))
     if "version" in coordinator.data:
         entities.append(PiPupAppVersionSensor(coordinator, entry))
-    # TV state push: one sensor per watched key, when the app can watch
-    if "watch" in coordinator.data:
-        entities.extend(
-            PiPupWatchSensor(coordinator, entry, key)
-            for key in (entry.options.get(CONF_WATCH) or "").split(",")
-            if key
-        )
+    # PiPup #119: one sensor per TV value the app follows
+    if (keys := watch_keys(coordinator.data)) is not None:
+        watched = [PiPupWatchSensor(coordinator, entry, key) for key in keys]
+        entities.extend(watched)
+        _remove_unwatched(hass, entry, {sensor.unique_id for sensor in watched})
     async_add_entities(entities)
     async_add_overlay_sensors(coordinator.overlays, async_add_entities)
+
+
+def _remove_unwatched(hass: HomeAssistant, entry, watched: set[str | None]) -> None:
+    """Remove the sensors of TV values that are no longer on the list."""
+    registry = er.async_get(hass)
+    prefix = f"{entry.unique_id or entry.entry_id}_watch_"
+    for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
+        if entity.unique_id.startswith(prefix) and entity.unique_id not in watched:
+            registry.async_remove(entity.entity_id)
 
 
 class PiPupCurrentPopupSensor(PiPupEntity, SensorEntity):
@@ -172,32 +179,32 @@ class PiPupAppVersionSensor(PiPupEntity, SensorEntity):
 
 
 class PiPupWatchSensor(PiPupEntity, SensorEntity):
-    """A watched system property or settings key (TV state push).
+    """A system property or settings key of the TV that the app follows (PiPup #119).
 
-    The app pushes each change, so the value is current without a poll. Unknown
-    while the TV cannot read the key (`error` attribute says why) or it is unset.
+    The app pushes each change. Unknown while it is not set, or the TV does not let an app
+    read it (the `error` attribute then says why, when the TV says so).
     """
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     def __init__(self, coordinator: PiPupCoordinator, entry, key: str) -> None:
-        """Initialize the sensor for one watch entry, e.g. prop:sys.tcl.inputid."""
+        """Initialize the sensor for one entry of the list, e.g. prop:sys.tcl.inputid."""
         super().__init__(coordinator, entry, f"watch_{key}")
         self._key = key
-        self._attr_name = key
+        self._attr_name = key.partition(":")[2]
 
-    @property
-    def _watch(self) -> dict[str, Any]:
-        value = self.coordinator.data.get("watch")
-        return value if isinstance(value, dict) else {}
+    def _watch(self, part: str) -> Any:
+        watch = self.coordinator.data.get("watch")
+        return ((watch or {}).get(part) or {}).get(self._key)
 
     @property
     def native_value(self) -> str | None:
-        """Return the current value the TV reported."""
-        return (self._watch.get("values") or {}).get(self._key)
+        """Return the value the TV reported; a state holds 255 characters."""
+        value = self._watch("values")
+        return None if value is None else str(value)[:255]
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
-        """Why the TV cannot read this key, when it cannot."""
-        error = (self._watch.get("errors") or {}).get(self._key)
+        """Why the TV cannot read this key, when it says so."""
+        error = self._watch("errors")
         return {"error": error} if error else None

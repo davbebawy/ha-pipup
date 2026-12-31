@@ -23,9 +23,6 @@ CONF_UPDATE_SOURCE: Final = "update_source"
 DEFAULT_UPDATE_SOURCE: Final = "github:davbebawy/PiPup"
 UPSTREAM_UPDATE_SOURCE: Final = "github:mhoogenbosch/PiPup"
 UPDATE_SOURCE_OFF: Final = "off"
-# TV state push: what the app watches, a comma list of prop:<system property> and
-# system:|secure:|global:<settings key>. Empty = nothing. One sensor per entry.
-CONF_WATCH: Final = "watch"
 # Advanced install (options section): how the app is updated. App (default) = the
 # app's own self-update, as before 1.29. Auto = that where it is silent (Android 12+),
 # a built-in ADB install below that. ADB = always ADB.
@@ -58,6 +55,10 @@ CONF_QUIET_END: Final = "quiet_end"
 # (comma-separated; empty = the control service is switched off).
 CONF_MEDIA_ACCESS: Final = "media_access"
 CONF_CLICK_PACKAGES: Final = "click_packages"
+# TV state push (PiPup #119): the system properties and settings keys the app follows, a
+# comma list of prop:<property> and system:|secure:|global:<settings key>. Sent over ADB
+# only, because the app shows the values without a login. One sensor per key.
+CONF_WATCH_KEYS: Final = "watch_keys"
 # ha-pipup 1.32.0b3 (PiPup #83): also offer and install the app's prereleases (beta.N);
 # only with the ADB install, where Home Assistant downloads the APK itself
 CONF_BETA_UPDATES: Final = "beta_updates"

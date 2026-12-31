@@ -26,7 +26,6 @@ from .const import (  # noqa: F401
     CONF_PUSH_WEBHOOK_ID,
     CONF_SCAN_INTERVAL,
     CONF_UPDATE_SOURCE,
-    CONF_WATCH,
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_UPDATE_SOURCE,
     DOMAIN,
@@ -37,7 +36,7 @@ from .const import (  # noqa: F401
     LEGACY_CONF_ADB_KEY,
     UPSTREAM_UPDATE_SOURCE,
 )
-from .coordinator import PiPupCoordinator, popup_ids, regrant_options
+from .coordinator import PiPupCoordinator, popup_ids, regrant_options, watch_keys
 from .overlay import OverlayManager, overlay_store, overlay_subentries
 from .parent import async_link_parent, async_track_parent
 from .services import async_setup_services
@@ -132,7 +131,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: PiPupConfigEntry) -> boo
     coordinator.applied_update_source = (
         entry.options.get(CONF_UPDATE_SOURCE) or DEFAULT_UPDATE_SOURCE
     )
-    coordinator.applied_watch = entry.options.get(CONF_WATCH) or ""
+    coordinator.applied_watch = watch_keys(coordinator.data) or []
     coordinator.overlays = OverlayManager(hass, entry, coordinator)
     await coordinator.overlays.async_setup()
     coordinator.applied_pages = entry.options.get(CONF_OVERLAY_PAGES)
@@ -313,10 +312,6 @@ async def _async_update_listener(hass: HomeAssistant, entry: PiPupConfigEntry) -
         hass.config_entries.async_schedule_reload(entry.entry_id)
         return
     coordinator.applied_update_source = source
-    if (entry.options.get(CONF_WATCH) or "") != coordinator.applied_watch:
-        # one sensor per watched key, built at setup; the reload also sends the list
-        hass.config_entries.async_schedule_reload(entry.entry_id)
-        return
     # No reload coming: config entities (default position, automatic updates) read the
     # options live, so redraw them now instead of at the next poll or push. Not earlier:
     # entities of a removed overlay would look up a subentry that is gone.

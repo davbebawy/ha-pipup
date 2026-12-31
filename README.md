@@ -155,18 +155,6 @@ leaves the field out; a field in the call always wins.
 | Default icon position / width | left or right; px | left / the app's own |
 | Advanced install | everything over ADB, see below | |
 
-### TV state push
-
-*Configure* > **Watch on the TV** takes a comma list of system properties and settings keys for the app
-to watch: `prop:<property>` and `system:`, `secure:` or `global:<settings key>`. Each gets a diagnostic
-sensor named after the entry, and each change arrives as a push (no poll): the sensor updates and
-`pipup_event` fires with `event: watch`, `key`, `old` and `new`. Nothing vendor-specific is built in.
-On a TCL Google TV, for example: `prop:sys.tcl.inputid,prop:sys.tcl.powerstatus,system:recent_play_channel_id`.
-A key the TV refuses to an app reads unknown, with the reason in the sensor's `error` attribute.
-
-A shell script on the TV can report a job result: `am broadcast -a nl.rogro82.pipup.JOB --es kind <kind>
---es run <id> --es result <result>` fires `pipup_event` with `event: job`, `kind`, `run` and `result`.
-
 <a id="advanced-install"></a>
 
 ### 🧰 Advanced install
@@ -191,6 +179,7 @@ for what you switch on here.
 | The app in front (usage access) | on / off — granted or withdrawn over ADB when it changes (app ≥ 1.0.0, see [The app in front and a picture of the screen](#the-app-in-front-and-a-picture-of-the-screen)) | off |
 | Watch Next (TV listings) | on / off — `READ_TV_LISTINGS` granted or revoked over ADB when it changes (app ≥ 1.1.0; needs *The app in front*) | off |
 | A picture of the screen | on / off — saving makes a token, sends it over ADB and switches PiPup control on (app ≥ 1.0.0, Android 11+) | off |
+| Watched TV values | system properties and settings keys to follow, separated by commas, see [TV values as sensors](#tv-values-as-sensors) | empty |
 | Turn off with the sleep key over ADB | on / off — off on the media player and the Screen switch sends `KEYCODE_SLEEP` over ADB (2.1.0, see [The remote's other buttons](#the-remotes-other-buttons)) | off |
 
 Turn on **network debugging (ADB)** in the TV's developer options first. Choosing Auto or ADB tests the
@@ -576,10 +565,11 @@ URL (Settings → System → Network).
 
 | Field | Content |
 |---|---|
-| `event` | `popup_shown`, `popup_replaced`, `popup_removed`, `screen_on`, `screen_off`, `foreground` (another app in front), `media` (what is playing changed), `volume_changed`, `control` (after a launch, key or volume call), `permissions`, `settings`, `started` |
+| `event` | `popup_shown`, `popup_replaced`, `popup_removed`, `screen_on`, `screen_off`, `foreground` (another app in front), `media` (what is playing changed), `volume_changed`, `control` (after a launch, key or volume call), `watch` (a [watched TV value](#tv-values-as-sensors) changed), `permissions`, `settings`, `started` |
 | `reason` | for `popup_removed`: `expired`, `cancelled`, `button`, `back`, `watchdog` or `web_page_crashed` |
 | `popup_id`, `popup_ids` | the popup on top now, and all that are up |
 | `shown_id`, `removed_id`, `replaced_id` | the popup the event is about |
+| `key`, `old`, `new` | only for `watch`: the entry of the list, its value before and now |
 | `device_id` | **Home Assistant's** device id |
 | `pipup_id` | the app's own id: the same value as `device_id` in `pipup_button` |
 | `device_name` | the TV's name |
@@ -969,6 +959,30 @@ media player's picture while nothing with artwork plays (the launcher, live TV, 
 
 It shows what is on the screen to anyone who can use the camera in Home Assistant, and the token and the
 picture travel over plain HTTP between Home Assistant and the TV. Leave it off on a TV where that matters.
+
+<a id="tv-values-as-sensors"></a>
+
+### 📟 TV values as sensors
+
+A TV keeps things in Android system properties and settings keys that no other integration shows, such as the HDMI
+input or the antenna channel. PiPup can follow the ones you choose, with an app that has `watch` in `/state`.
+Fill in **Watched TV values** under *Advanced install*:
+
+```
+prop:sys.tcl.inputid,system:recent_play_channel_id
+```
+
+This example is for a TCL Google TV (Android 12). An entry is `prop:<system property>`, or `system:`, `secure:` or
+`global:<settings key>`, at most 32. Which ones a TV has differs per brand: `adb shell getprop` and
+`adb shell settings list system` show them.
+
+- Each entry becomes a diagnostic sensor on the TV, and every change arrives by push. It also fires
+  [`pipup_event`](#pipup_event) with `event: watch`.
+- A sensor stays *unknown* when the value is not set, or when the TV does not let an app read it.
+- PiPup shows the values without a login to anyone on your network. That is why the list goes over ADB, and why
+  nothing is followed until you fill it in.
+- Saving sends the list only when the field changed. After a reinstall of the app, which clears its list, or to
+  clear one set by hand: change the field, save, and change it back.
 
 <a id="overlays"></a>
 
@@ -1446,6 +1460,9 @@ condition between 21:00 and 21:15.
 - **Popup does not appear at all**, while the action reports no error — the overlay permission is missing;
   the **Permission problem** sensor is on. See [Permissions on the TV](#permissions-on-the-tv), or grant it
   over adb: `adb shell appops set --user 0 nl.rogro82.pipup SYSTEM_ALERT_WINDOW allow`.
+- **The TV never asks *Allow USB debugging?*** — an earlier prompt that nobody answered can still be open behind
+  another app, such as live TV, and Android skips new ones until then (logcat: `prompt currently pending, skipping`).
+  Close the app in front, answer the old prompt, then try again; if there is still nothing, restart the TV.
 - **A popup never goes away** — it was shown with `duration: 0` and a `popup_id`, and `pipup.dismiss` was
   called without that id. Pass the same `popup_id`, or `all: true`.
 - **No `pipup_event`, entities follow only every 15 s** — the TV cannot reach Home Assistant's internal URL.

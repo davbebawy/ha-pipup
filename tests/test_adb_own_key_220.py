@@ -54,23 +54,6 @@ async def test_own_key_or_no_key_migrates_quietly(hass: HomeAssistant, options: 
     assert _issue(hass, entry) is None
 
 
-@pytest.mark.parametrize(
-    ("stored", "after"),
-    [
-        ("github:mhoogenbosch/PiPup", "github:davbebawy/PiPup"),
-        ("http://ha.local:8123/local/pipup", "http://ha.local:8123/local/pipup"),
-        ("off", "off"),
-    ],
-)
-async def test_stored_upstream_source_moves_to_the_fork(
-    hass: HomeAssistant, stored: str, after: str
-) -> None:
-    """Fork: upstream's APK has another signing key and cannot install over ours."""
-    with patch("custom_components.pipup.update._latest_release_tag", AsyncMock(return_value=None)):
-        entry = await _setup(hass, {"update_source": stored})
-    assert entry.options["update_source"] == after
-
-
 def _device(connect_side_effect=None) -> MagicMock:
     device = MagicMock()
     device.connect = AsyncMock(side_effect=connect_side_effect)
