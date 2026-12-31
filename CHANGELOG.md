@@ -7,37 +7,11 @@ Every version below has a [GitHub release](https://github.com/mhoogenbosch/ha-pi
 full story in English and Dutch. Features marked *(app ≥ x.y.z)* need a matching version of the
 [PiPup app](https://github.com/mhoogenbosch/PiPup) on the TV.
 
+## [Unreleased]
+
 ## [v2.3.0b3+david.1] - 2026-12-31 (davbebawy fork: upstream 2.3.0b3 plus TV state push)
 Fork build, not an upstream release. `touch` and the lost-permissions option are now upstream's own versions; on top
 of them only TV state push and the fork's app update source are left.
-
-## [v2.2.0+david.2] - 2026-12-27 (davbebawy fork: touch)
-Fork build, not an upstream release.
-### Added
-- **`touch` on `pipup.show`** *(app 1.4.0-david.1)*: whether a popup without buttons takes the touches inside it
-  (a page that is tapped) or lets them through to the app behind it. Unset: only a full-screen popup takes them.
-### Fixed
-- The grant self-heal no longer starts beside an install over ADB, and leaves the accessibility service off
-  when only that was switched off on the TV.
-
-## [v2.2.0+david.1] - 2026-12-27 (davbebawy fork: upstream 2.2.0 plus TV state push and grant self-heal)
-Fork build, not an upstream release.
-### Fixed
-- A device with no *Update source* set was offered upstream's app release, which cannot install over an app
-  signed with the fork key. The default source is now `github:davbebawy/PiPup`.
-
-## [v2.0.1+david.1] - 2026-12-08 (davbebawy fork: upstream 2.0.1 plus TV state push and grant self-heal)
-Fork build, not an upstream release.
-### Added
-- **TV state push** *(app with `watch`, 1.0.0-beta.1-david.1)*: option *Watch on the TV* sends a list of system properties and
-  settings keys to the app; one diagnostic sensor per key, updated by push. `pipup_event` carries `key`,
-  `old` and `new` for `watch` events, and `kind`, `run` and `result` for `job` events.
-- **Lost permissions set back over ADB**: option in Advanced install (off by default). When the app reports
-  a reset grant (overlay, install, TCL auto-start, or the accessibility service that was on), it is set
-  back over ADB; at most once per 10 minutes, never during an app update; `last_regrant` in diagnostics.
-  The accessibility write is read back and repeated once (the first one after an install may not stick).
-
-## [Unreleased]
 
 ## [v2.3.0b3] — 2026-12-31 (test release: options that read well on a phone)
 A **prerelease**, on top of 2.3.0b2 (below).
@@ -90,6 +64,32 @@ A **prerelease**. Works with every app version 2.2.0 worked with; app 1.5.1-beta
   `install.sh` example `update.…_app` (it is `…_pipup_app`), so a copy of them never ran; the bedtime example did
   nothing on a TV with media session access; `device_id` in `pipup_button` is the app's own id, not Home
   Assistant's; removing a TV also removes its options and overlays.
+
+## [v2.2.0+david.2] - 2026-12-27 (davbebawy fork: touch)
+Fork build, not an upstream release.
+### Added
+- **`touch` on `pipup.show`** *(app 1.4.0-david.1)*: whether a popup without buttons takes the touches inside it
+  (a page that is tapped) or lets them through to the app behind it. Unset: only a full-screen popup takes them.
+### Fixed
+- The grant self-heal no longer starts beside an install over ADB, and leaves the accessibility service off
+  when only that was switched off on the TV.
+
+## [v2.2.0+david.1] - 2026-12-27 (davbebawy fork: upstream 2.2.0 plus TV state push and grant self-heal)
+Fork build, not an upstream release.
+### Fixed
+- A device with no *Update source* set was offered upstream's app release, which cannot install over an app
+  signed with the fork key. The default source is now `github:davbebawy/PiPup`.
+
+## [v2.0.1+david.1] - 2026-12-08 (davbebawy fork: upstream 2.0.1 plus TV state push and grant self-heal)
+Fork build, not an upstream release.
+### Added
+- **TV state push** *(app with `watch`, 1.0.0-beta.1-david.1)*: option *Watch on the TV* sends a list of system properties and
+  settings keys to the app; one diagnostic sensor per key, updated by push. `pipup_event` carries `key`,
+  `old` and `new` for `watch` events, and `kind`, `run` and `result` for `job` events.
+- **Lost permissions set back over ADB**: option in Advanced install (off by default). When the app reports
+  a reset grant (overlay, install, TCL auto-start, or the accessibility service that was on), it is set
+  back over ADB; at most once per 10 minutes, never during an app update; `last_regrant` in diagnostics.
+  The accessibility write is read back and repeated once (the first one after an install may not stick).
 
 ## [v2.2.0] — 2026-12-12 (buttons that keep the popup open, up to six buttons, ADB with PiPup's own key; with app 1.2.0)
 The stable release of 2.2.0b1 and 2.2.0b2 (below). Goes with app 1.2.0, which ha-pipup offers as an update
